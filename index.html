@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#faf8f3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="てこ 台帳">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>てこ 台帳</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&family=Zen+Old+Mincho:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#faf8f3; --card:#ffffff; --ink:#1f1d1a; --ink2:#4a4640; --mute:#8a847a;
+  --line:#e6e1d6; --brass:#a8823c; --brass2:#c9a961; --brass-soft:#f3ecdc;
+  --red:#a8432f; --red-soft:#f6e6e1; --green:#4f6b48;
+  --mincho:"Zen Old Mincho",serif; --gothic:"BIZ UDPGothic",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--gothic);font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1080px;margin:0 auto;padding:24px 20px 64px}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;border-bottom:1px solid var(--ink);padding-bottom:14px;margin-bottom:22px;flex-wrap:wrap}
+h1{font-family:var(--mincho);font-weight:700;font-size:28px;margin:0;letter-spacing:.08em}
+h1 small{font-size:14px;color:var(--brass);margin-left:10px;letter-spacing:.1em}
+.meta{font-size:12px;color:var(--mute);text-align:right}
+.meta button{margin-left:8px}
+h2{font-family:var(--mincho);font-weight:700;font-size:18px;margin:0 0 12px;letter-spacing:.06em;display:flex;align-items:center;gap:10px}
+h2::before{content:"";width:4px;height:18px;background:var(--brass)}
+section{margin-bottom:28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:4px;padding:18px}
+.tabs{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap}
+button,select{font-family:var(--gothic);font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:3px;cursor:pointer}
+button:hover{border-color:var(--brass)}
+button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--ink);padding:14px 16px;border-radius:3px}
+.kpi.brass{border-top-color:var(--brass)}
+.kpi .l{font-size:12px;color:var(--ink2)}
+.kpi .v{font-family:var(--mincho);font-size:26px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.kpi .v small{font-size:13px;margin-left:2px}
+.kpi .s{font-size:11px;color:var(--mute);margin-top:2px}
+.grid2{display:grid;grid-template-columns:3fr 2fr;gap:16px}
+.chart{display:flex;align-items:flex-end;gap:6px;height:180px;padding:8px 4px 0;border-bottom:1px solid var(--ink)}
+.mon{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative}
+.bars{display:flex;align-items:flex-end;gap:2px;height:100%;width:100%;justify-content:center}
+.bar{width:42%;max-width:16px;border-radius:2px 2px 0 0;min-height:0}
+.bar.in{background:var(--ink)} .bar.out{background:var(--brass2)}
+.mlabels{display:flex;gap:6px;padding:4px 4px 0}
+.mlabels span{flex:1;text-align:center;font-size:11px;color:var(--mute)}
+.mlabels span.cur{color:var(--ink);font-weight:700}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--ink2);margin-top:10px}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+.pipe{display:flex;flex-direction:column;gap:7px}
+.prow{display:grid;grid-template-columns:5.5em 1fr 3.5em;gap:8px;align-items:center;font-size:13px}
+.ptrack{height:12px;background:var(--brass-soft);border-radius:2px;overflow:hidden}
+.pfill{height:100%;background:var(--brass)}
+.prow .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:700;color:var(--ink2);border-bottom:1px solid var(--ink);padding:7px 8px;font-size:12px;white-space:nowrap}
+td{border-bottom:1px solid var(--line);padding:8px;vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.date{white-space:nowrap;color:var(--ink2)}
+td .sub{display:block;font-size:11px;color:var(--mute)}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;background:var(--brass-soft);color:var(--ink2);white-space:nowrap}
+.tag.alert{background:var(--red-soft);color:var(--red)}
+.checks{list-style:none;margin:0;padding:0}
+.checks li{padding:9px 0;border-bottom:1px solid var(--line);font-size:13px;display:flex;gap:10px}
+.checks li:last-child{border-bottom:0}
+.checks .mk{font-weight:700;width:1.2em;flex:none}
+.checks .ok{color:var(--green)} .checks .ng{color:var(--red)}
+.scroll{overflow-x:auto}
+.empty{color:var(--mute);font-size:13px;padding:10px 0}
+details{font-size:12px;color:var(--ink2)} details summary{cursor:pointer}
+.note{font-size:12px;color:var(--mute)}
+/* 鍵の入力 */
+#setup{max-width:520px;margin:80px auto;padding:0 20px}
+#setup h1{margin-bottom:18px}
+#setup p{font-size:14px;color:var(--ink2)}
+#setup input{width:100%;font-family:monospace;font-size:13px;padding:10px;border:1px solid var(--ink2);border-radius:3px;margin:10px 0}
+#setup .err{color:var(--red);font-size:13px;min-height:1.4em}
+#loading{text-align:center;color:var(--mute);margin:120px 0;font-family:var(--mincho)}
+@media (max-width:760px){
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .grid2{grid-template-columns:1fr}
+  .kpi .v{font-size:22px}
+  h1{font-size:24px}
+  .hide-sm{display:none}
+}
+</style>
+</head>
+<body>
+
+<div id="setup" hidden>
+  <h1>てこ 台帳</h1>
+  <p>この端末で台帳を開くための鍵を入れてください。鍵はこの端末のブラウザの中にだけ保存されます。</p>
+  <input id="keyInput" type="password" autocomplete="off" placeholder="鍵を貼りつける">
+  <div class="err" id="keyErr"></div>
+  <button class="on" id="keySave">開く</button>
+</div>
+
+<div id="loading" hidden>読み込んでいます…</div>
+
+<div id="app" class="wrap" hidden>
+  <header>
+    <h1>てこ 台帳<small>帳簿と案件</small></h1>
+    <div class="meta">
+      <div>最終更新 <span id="updatedAt">—</span></div>
+      <div><select id="yearSel" aria-label="年"></select><button id="reload">読み直す</button><button id="forget">この端末から鍵を外す</button></div>
+    </div>
+  </header>
+
+  <section>
+    <div class="kpis" id="kpis"></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>月ごとの収支</h2>
+      <div class="chart" id="chart"></div>
+      <div class="mlabels" id="mlabels"></div>
+      <div class="legend"><span><i style="background:var(--ink)"></i>売上</span><span><i style="background:var(--brass2)"></i>経費（開業費を含む）</span></div>
+    </div>
+    <div class="card">
+      <h2>点検</h2>
+      <ul class="checks" id="checks"></ul>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>案件</h2>
+      <div class="scroll"><table id="deals"></table></div>
+    </div>
+    <div class="card">
+      <h2>案件の進み具合</h2>
+      <div class="pipe" id="pipe"></div>
+      <h2 style="margin-top:22px">経費の内訳</h2>
+      <div class="pipe" id="breakdown"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>仕訳</h2>
+    <div class="tabs" id="monthTabs"></div>
+    <div class="scroll"><table id="journal"></table></div>
+  </section>
+
+  <section>
+    <details><summary>仕訳の決めごと</summary><ul id="rules"></ul></details>
+  </section>
+</div>
+
+<script>
+(function(){
+"use strict";
+var OWNER="tekoworksoffice", REPO="daicho-data", KEY="teko-daicho-key";
+var STATUSES=["相談","見積済","受注","制作中","納品済","請求済","入金済","見送り"];
+var D=null, year=null, month="all";
+
+function $(id){return document.getElementById(id)}
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
+function yen(n){return (n<0?"−":"")+Math.abs(Math.round(n||0)).toLocaleString("ja-JP")}
+function today(){var d=new Date(),p=function(x){return("0"+x).slice(-2)};return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())}
+function getKey(){try{return localStorage.getItem(KEY)}catch(e){return null}}
+function setKey(k){try{localStorage.setItem(KEY,k)}catch(e){}}
+function dropKey(){try{localStorage.removeItem(KEY)}catch(e){}}
+function show(id){["setup","loading","app"].forEach(function(x){$(x).hidden=(x!==id)})}
+
+function fetchFile(name,key){
+  return fetch("https://api.github.com/repos/"+OWNER+"/"+REPO+"/contents/data/"+name+".json?t="+Date.now(),{
+    headers:{"Authorization":"Bearer "+key,"Accept":"application/vnd.github.raw+json"},cache:"no-store"
+  }).then(function(r){
+    if(r.status===401||r.status===403||r.status===404){var e=new Error("key");e.key=true;throw e}
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    return r.json();
+  });
+}
+function load(key){
+  var names=["journal","deals","accounts","rules","state"];
+  return Promise.all(names.map(function(n){return fetchFile(n,key)})).then(function(a){
+    var o={};names.forEach(function(n,i){o[n]=a[i]});return o;
+  });
+}
+window.__tekoLoad=load; // 検証用に差し替えできるように
+
+function start(){
+  var key=getKey();
+  if(!key){show("setup");return}
+  show("loading");
+  window.__tekoLoad(key).then(function(d){D=d;init();show("app")}).catch(function(e){
+    if(e.key){dropKey();show("setup");$("keyErr").textContent="鍵が使えませんでした。もう一度入れてください。"}
+    else{show("setup");$("keyErr").textContent="読み込めませんでした（"+e.message+"）。通信を確かめて、もう一度お試しください。"}
+  });
+}
+
+function kindOf(name){var a=(D.accounts||[]).filter(function(x){return x.name===name})[0];return a?a.kind:null}
+
+function init(){
+  $("updatedAt").textContent=(D.state&&D.state.updatedAt)||"—";
+  var ys={};ys[new Date().getFullYear()]=1;
+  (D.journal||[]).forEach(function(j){ys[j.date.slice(0,4)]=1});
+  var list=Object.keys(ys).sort().reverse();
+  if(!year)year=list[0];
+  $("yearSel").innerHTML=list.map(function(y){return'<option'+(y==year?" selected":"")+'>'+y+'</option>'}).join("");
+  render();
+}
+
+function render(){
+  var J=(D.journal||[]).filter(function(j){return j.date.slice(0,4)==year}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.id<b.id?-1:1)});
+  var months=[];for(var m=1;m<=12;m++)months.push({inc:0,exp:0});
+  var inc=0,exp=0,open=0,brk={};
+  J.forEach(function(j){
+    var mi=+j.date.slice(5,7)-1,a=+j.amount||0,dk=kindOf(j.dr),ck=kindOf(j.cr);
+    if(ck==="収入"){inc+=a;months[mi].inc+=a} if(dk==="収入"){inc-=a;months[mi].inc-=a}
+    if(dk==="経費"){exp+=a;months[mi].exp+=a;brk[j.dr]=(brk[j.dr]||0)+a}
+    if(ck==="経費"){exp-=a;months[mi].exp-=a;brk[j.cr]=(brk[j.cr]||0)-a}
+    if(j.dr==="開業費"){open+=a;months[mi].exp+=a;brk["開業費"]=(brk["開業費"]||0)+a}
+  });
+  // 売掛金の残りは全期間で
+  var ar=0;(D.journal||[]).forEach(function(j){var a=+j.amount||0;if(j.dr==="売掛金")ar+=a;if(j.cr==="売掛金")ar-=a});
+  var arDeals=(D.deals||[]).filter(function(d){return d.status==="請求済"}).length;
+
+  $("kpis").innerHTML=[
+    ["売上",inc,year+"年",""],
+    ["経費",exp,"開業費は含まない",""],
+    ["差引（売上−経費）",inc-exp,"所得の目安。控除の前",""],
+    ["未入金（売掛金）",ar,arDeals?"請求済 "+arDeals+"件":"請求済の案件なし","brass"]
+  ].map(function(k){return'<div class="kpi '+k[3]+'"><div class="l">'+k[0]+'</div><div class="v">'+yen(k[1])+'<small>円</small></div><div class="s">'+esc(k[2])+(k[0]==="経費"&&open?"／開業費 "+yen(open)+"円":"")+'</div></div>'}).join("");
+
+  var max=1;months.forEach(function(x){max=Math.max(max,x.inc,x.exp)});
+  var curM=(new Date().getFullYear()==year)?new Date().getMonth():-1;
+  $("chart").innerHTML=months.map(function(x,i){
+    return'<div class="mon" title="'+(i+1)+'月 売上 '+yen(x.inc)+'円／経費 '+yen(x.exp)+'円"><div class="bars"><div class="bar in" style="height:'+(Math.max(0,x.inc)/max*100)+'%"></div><div class="bar out" style="height:'+(Math.max(0,x.exp)/max*100)+'%"></div></div></div>'}).join("");
+  $("mlabels").innerHTML=months.map(function(x,i){return'<span'+(i===curM?' class="cur"':'')+'>'+(i+1)+'</span>'}).join("");
+
+  // 経費の内訳
+  var bk=Object.keys(brk).filter(function(k){return brk[k]>0}).sort(function(a,b){return brk[b]-brk[a]}),bmax=1;
+  bk.forEach(function(k){bmax=Math.max(bmax,brk[k])});
+  $("breakdown").innerHTML=bk.length?bk.map(function(k){return'<div class="prow"><span>'+esc(k)+'</span><div class="ptrack"><div class="pfill" style="width:'+(brk[k]/bmax*100)+'%"></div></div><span class="n">'+yen(brk[k])+'</span></div>'}).join(""):'<div class="empty">この年の経費はまだありません</div>';
+
+  // 案件
+  var deals=(D.deals||[]).slice().sort(function(a,b){return(b.no||"")<(a.no||"")?-1:1});
+  var cnt={};STATUSES.forEach(function(s){cnt[s]=0});deals.forEach(function(d){cnt[d.status]=(cnt[d.status]||0)+1});
+  var cmax=1;STATUSES.forEach(function(s){cmax=Math.max(cmax,cnt[s])});
+  $("pipe").innerHTML=STATUSES.map(function(s){return'<div class="prow"><span>'+s+'</span><div class="ptrack"><div class="pfill" style="width:'+(cnt[s]/cmax*100)+'%"></div></div><span class="n">'+cnt[s]+'件</span></div>'}).join("");
+  var t=today();
+  $("deals").innerHTML=deals.length?'<thead><tr><th>番号</th><th>お客さま・内容</th><th>状態</th><th class="num">金額</th><th class="hide-sm">期日</th></tr></thead><tbody>'+deals.map(function(d){
+    var late=d.status==="請求済"&&d.payBy&&d.payBy<t;
+    var due=d.status==="請求済"?(d.payBy?"入金 "+d.payBy:""):(d.due?"納期 "+d.due:"");
+    return'<tr><td class="date">'+esc(d.no)+'</td><td>'+esc(d.client)+'<span class="sub">'+esc(d.title)+'</span></td><td><span class="tag'+(late?" alert":"")+'">'+esc(d.status)+(late?"・期限切れ":"")+'</span></td><td class="num">'+(d.amount?yen(d.amount):"—")+'</td><td class="date hide-sm">'+esc(due)+'</td></tr>'}).join("")+'</tbody>':'<tr><td class="empty">案件はまだありません</td></tr>';
+
+  // 仕訳
+  var ms={};J.forEach(function(j){ms[j.date.slice(5,7)]=1});
+  var mk=Object.keys(ms).sort();
+  if(month!=="all"&&!ms[month])month="all";
+  $("monthTabs").innerHTML='<button data-m="all" class="'+(month==="all"?"on":"")+'">すべて</button>'+mk.map(function(m){return'<button data-m="'+m+'" class="'+(month===m?"on":"")+'">'+(+m)+'月</button>'}).join("");
+  var JJ=month==="all"?J:J.filter(function(j){return j.date.slice(5,7)===month});
+  var total=0;JJ.forEach(function(j){total+=+j.amount||0});
+  $("journal").innerHTML=JJ.length?'<thead><tr><th>日付</th><th>内容・相手先</th><th>借方</th><th>貸方</th><th class="num">金額</th><th class="hide-sm">証憑</th></tr></thead><tbody>'+JJ.map(function(j){
+    return'<tr><td class="date">'+esc(j.date.slice(5).replace("-","/"))+'</td><td>'+esc(j.desc)+'<span class="sub">'+esc(j.party)+(j.memo?'　<details style="display:inline"><summary>メモ</summary>'+esc(j.memo)+'</details>':'')+'</span></td><td>'+esc(j.dr)+'</td><td>'+esc(j.cr)+'</td><td class="num">'+yen(j.amount)+'</td><td class="hide-sm">'+(j.voucher?'<span class="tag">あり</span>':'<span class="tag alert">なし</span>')+'</td></tr>'}).join("")+'</tbody><tfoot><tr><td></td><td class="note">'+JJ.length+'件</td><td></td><td></td><td class="num"><b>'+yen(total)+'</b></td><td class="hide-sm"></td></tr></tfoot>':'<tr><td class="empty">この期間の仕訳はありません</td></tr>';
+  Array.prototype.forEach.call($("monthTabs").querySelectorAll("button"),function(b){b.onclick=function(){month=b.getAttribute("data-m");render()}});
+
+  // 点検
+  var names={};(D.accounts||[]).forEach(function(a){names[a.name]=1});
+  var badAcc=(D.journal||[]).filter(function(j){return!names[j.dr]||!names[j.cr]});
+  var noVou=(D.journal||[]).filter(function(j){return(+j.amount>0)&&!j.voucher});
+  var nos={},dup=[];(D.deals||[]).forEach(function(d){["no","quoteNo","invoiceNo"].forEach(function(f){if(d[f]){if(nos[d[f]])dup.push(d[f]);nos[d[f]]=1}})});
+  var late=(D.deals||[]).filter(function(d){return d.status==="請求済"&&d.payBy&&d.payBy<t});
+  var ids={},dupJ=[];(D.journal||[]).forEach(function(j){if(ids[j.id])dupJ.push(j.id);ids[j.id]=1});
+  var C=[
+    [!badAcc.length,"科目",badAcc.length?"一覧にない科目 "+badAcc.length+"件（"+badAcc.map(function(j){return j.id}).join("、")+"）":"すべて一覧の科目"],
+    [!noVou.length,"証憑",noVou.length?"証憑のない支出 "+noVou.length+"件（"+noVou.map(function(j){return j.id}).join("、")+"）":"支出はすべて証憑あり"],
+    [!dup.length&&!dupJ.length,"番号",(dup.length||dupJ.length)?"重なっている番号："+dup.concat(dupJ).join("、"):"重なりなし"],
+    [!late.length,"入金期限",late.length?"期限を過ぎた請求 "+late.length+"件（"+late.map(function(d){return d.no}).join("、")+"）":"期限切れなし"]
+  ];
+  $("checks").innerHTML=C.map(function(c){return'<li><span class="mk '+(c[0]?"ok":"ng")+'">'+(c[0]?"✓":"!")+'</span><span><b>'+c[1]+'</b>　'+esc(c[2])+'</span></li>'}).join("");
+
+  $("rules").innerHTML=(D.rules||[]).map(function(r){return'<li>'+esc(r)+'</li>'}).join("");
+}
+
+$("keySave").onclick=function(){var k=$("keyInput").value.trim();if(!k){$("keyErr").textContent="鍵を貼りつけてください。";return}setKey(k);$("keyInput").value="";$("keyErr").textContent="";start()};
+$("keyInput").addEventListener("keydown",function(e){if(e.key==="Enter")$("keySave").click()});
+$("yearSel").onchange=function(){year=this.value;month="all";render()};
+$("reload").onclick=function(){start()};
+$("forget").onclick=function(){if(window.confirm("この端末から鍵を外しますか。もう一度開くには、鍵を入れ直します。")){dropKey();D=null;show("setup")}};
+
+if(!window.__tekoTest)start();
+})();
+</script>
+</body>
+</html>
