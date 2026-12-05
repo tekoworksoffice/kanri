@@ -180,8 +180,8 @@ dialog.dlg::backdrop{background:rgba(31,29,26,.45)}
       <ul class="list" id="newsList"></ul>
     </div>
     <div class="card">
-      <div class="cardhead"><h2>読みもの</h2></div>
-      <p class="note" style="margin:6px 0 4px">てこが書いて note の下書きに入れます。「確認・投稿する」で note を開き、目を通して投稿してください。投稿されたら、その夜にサイトの読みものとお知らせに載せます。</p>
+      <div class="cardhead"><h2>読みもの</h2><button id="addYomi">＋ 自分で書く</button></div>
+      <p class="note" style="margin:6px 0 4px">てこが書いたもの：「確認・投稿する」で note の下書きを開き、投稿してください。<br>自分で書くもの：書いて「確認を頼む」→ 確認済になったら「note に写す」で note に入れて投稿。<br>note に投稿されたら、その夜にサイトの読みもの（補足つき）とお知らせに載せます。</p>
       <ul class="list" id="yomiList"></ul>
     </div>
   </section>
@@ -238,6 +238,37 @@ dialog.dlg::backdrop{background:rgba(31,29,26,.45)}
   </form>
 </dialog>
 
+<dialog id="yomiDlg" class="dlg wide">
+  <form method="dialog" id="yomiForm">
+    <h2 id="yomiTitle">読みもの</h2>
+    <div class="grid">
+      <div class="full"><label>題<input name="title" required></label></div>
+      <div><label>投稿予定日（空ならてこが決める）<input name="publishBy" type="date"></label></div>
+      <div><label>状態<input name="status" readonly></label></div>
+      <div class="full"><label>本文<textarea name="body" class="body" placeholder="## 見出し&#10;段落は空行で区切る。&#10;- 箇条書きは行の頭に「- 」&#10;リンクは [文字](https://…)&#10;出典：で始まる段落は小さく表示"></textarea></label></div>
+    </div>
+    <div class="check" id="yomiCheck" hidden></div>
+    <div class="err" id="yomiErr"></div>
+    <div class="row"><button type="button" id="yomiCancel">閉じる</button><span style="flex:1"></span><button type="button" id="yomiDraft">下書きとして保存</button><button type="button" class="on" id="yomiAsk">確認を頼む</button></div>
+  </form>
+</dialog>
+
+<dialog id="toNoteDlg" class="dlg">
+  <form method="dialog">
+    <h2>note に写す</h2>
+    <p class="note" id="toNoteName"></p>
+    <ol style="font-size:14px;line-height:2;padding-left:1.4em">
+      <li><button type="button" id="tnOpen">note の新しい記事を開く</button></li>
+      <li><button type="button" id="tnTitle">題を写す</button> → note の題の欄に貼りつける</li>
+      <li><button type="button" id="tnBody">本文を写す</button> → 本文の欄に貼りつける（見出し・段落・リンクはそのまま入ります）</li>
+      <li>note で「下書き保存」または投稿する</li>
+    </ol>
+    <p class="note">投稿されたら、その夜にサイトの読みものとお知らせに載せます。</p>
+    <div class="err" id="tnErr"></div>
+    <div class="row"><button type="button" id="tnClose">閉じる</button></div>
+  </form>
+</dialog>
+
 <script>
 (function(){
 "use strict";
@@ -275,7 +306,10 @@ function ghGet(repo,path,allow404){
 function ghPut(repo,path,text,sha,msg){
   var body={message:msg,content:btoa(unescape(encodeURIComponent(text))),committer:{name:"tekoworksoffice",email:"info@teko-works.jp"}};if(sha)body.sha=sha;
   return fetch("https://api.github.com/repos/"+OWNER+"/"+repo+"/contents/"+path,{method:"PUT",headers:{"Authorization":"Bearer "+getKey(),"Accept":"application/vnd.github+json"},body:JSON.stringify(body)})
-  .then(function(r){if(r.status===403||r.status===401)throw new Error("この鍵では、"+repo+" に書き込めません。鍵の設定を確かめてください。");if(r.status===409||r.status===422)throw new Error("ほかの場所で更新されていました。「読み直す」を押してから、もう一度お試しください。");if(!r.ok)throw new Error("保存できませんでした（"+r.status+"）");return r.json()});
+  .then(function(r){if(r.ok)return r.json();return r.json().catch(function(){return{}}).then(function(j){var gm=j&&j.message?"（GitHub の答え："+j.message+"・"+r.status+"）":"（"+r.status+"）";
+    if(r.status===403||r.status===401||r.status===404)throw new Error("この鍵では、"+repo+" に書き込めませんでした"+gm+"。鍵の設定の Repository access と Contents の権限を確かめてください。");
+    if(r.status===409||r.status===422)throw new Error("ほかの場所で更新されていました。「読み直す」を押してから、もう一度お試しください"+gm+"。");
+    throw new Error("保存できませんでした"+gm)})});
 }
 var NEWS=null,NEWS_SHA=null;
 function loadNews(){return ghGet(SITE,"assets/news.json").then(function(f){NEWS=JSON.parse(f.text);NEWS_SHA=f.sha}).catch(function(){NEWS=null})}
@@ -375,15 +409,20 @@ function render(){
   // 対応が要ること
   var A=[];deals.forEach(function(d){var n=nextDue(d);if(n.level)A.push({d:d,n:n})});
   A.sort(function(a,b){return(a.n.level===b.n.level?0:a.n.level==="red"?-1:1)||(a.n.date<b.n.date?-1:1)});
-  var YD=(D.yomimono||[]).filter(function(y){return y.status==="note下書き"||y.status==="原稿のみ"});
+  var YD=(D.yomimono||[]).filter(function(y){return y.status==="note下書き"||y.status==="原稿のみ"||(y.author==="seki"&&(y.status==="確認済"||y.status==="要修正"))});
   var al=$("alerts");
   if(A.length||YD.length){
     al.className="alerts";al.hidden=false;
-    al.innerHTML='<h2>対応が要ること（'+(A.length+YD.length)+'件）</h2><ul>'+YD.map(function(y){return'<li><span class="tag warn">読みもの</span>下書きができました：<b>'+esc(y.title)+'</b><button class="on" data-yopen="'+esc(y.id)+'">確認・投稿する</button></li>'}).join("")+A.map(function(x){
+    al.innerHTML='<h2>対応が要ること（'+(A.length+YD.length)+'件）</h2><ul>'+YD.map(function(y){
+      if(y.status==="note下書き")return'<li><span class="tag warn">読みもの</span>下書きができました：<b>'+esc(y.title)+'</b>'+(y.publishBy?'（投稿予定日 '+esc(md(y.publishBy))+'）':'')+'<button class="on" data-yopen="'+esc(y.id)+'">確認・投稿する</button></li>';
+      if(y.status==="要修正")return'<li><span class="tag alert">読みもの</span>確認の結果、直したほうがよい点があります：<b>'+esc(y.title)+'</b><button data-yedit="'+esc(y.id)+'">開く</button></li>';
+      return'<li><span class="tag warn">読みもの</span>'+(y.status==="確認済"?"確認が済みました":"原稿ができました")+'：<b>'+esc(y.title)+'</b>'+(y.publishBy?'（投稿予定日 '+esc(md(y.publishBy))+'）':'')+'<button class="on" data-ytonote="'+esc(y.id)+'">note に写す</button></li>'}).join("")+A.map(function(x){
       var msg=x.n.level==="red"?x.n.what+"の期日を過ぎています":x.n.what+"の期日が近づいています";
       return'<li><span class="tag '+(x.n.level==="red"?"alert":"warn")+'">'+(x.n.level==="red"?"遅れ":"もうすぐ")+'</span><b>'+esc(x.d.no)+'</b>'+esc(x.d.client)+'　'+esc(msg)+'（'+esc(x.n.label)+'）<button data-id="'+esc(x.d.id)+'">開く</button></li>'}).join("")+'</ul>';
     Array.prototype.forEach.call(al.querySelectorAll("button[data-id]"),function(b){b.onclick=function(){openDeal(b.getAttribute("data-id"))}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-yopen]"),function(b){b.onclick=function(){var y=D.yomimono.filter(function(x){return x.id===b.getAttribute("data-yopen")})[0];window.open(yomiOpen(y),"_blank","noopener")}});
+    Array.prototype.forEach.call(al.querySelectorAll("button[data-ytonote]"),function(b){b.onclick=function(){openToNote(D.yomimono.filter(function(x){return x.id===b.getAttribute("data-ytonote")})[0])}});
+    Array.prototype.forEach.call(al.querySelectorAll("button[data-yedit]"),function(b){b.onclick=function(){openYomi(b.getAttribute("data-yedit"))}});
   }else{al.className="alerts calm";al.hidden=false;al.innerHTML='<h2>対応が要ること</h2><p class="note" style="margin:0">遅れている案件はありません。</p>'}
 
   // 仕訳
@@ -424,15 +463,21 @@ function renderSite(){
     $("newsList").innerHTML=ns.length?ns.slice(0,8).map(function(x){return'<li class="click" data-i="'+x.i+'"><span class="d">'+esc(x.n.date)+'</span><span class="x">'+esc(x.n.text)+'</span></li>'}).join(""):'<li class="note">まだありません</li>';
     Array.prototype.forEach.call($("newsList").querySelectorAll("li.click"),function(li){li.onclick=function(){openNews(+li.getAttribute("data-i"))}});}
   var ys=(D.yomimono||[]).slice().sort(function(a,b){return(a.createdAt||"")<(b.createdAt||"")?1:-1});
-  var ST={"note下書き":"warn","原稿のみ":"warn","公開済":"","サイトに載せない":""};
+  var ST={"note下書き":"warn","原稿のみ":"warn","確認待ち":"","確認済":"warn","要修正":"alert","下書き":"","公開済":""};
   $("yomiList").innerHTML=ys.length?ys.map(function(y){
-    var act="";
+    var act="",mine=y.author==="seki",sub=[];
+    sub.push(mine?"自分で書いたもの":"てこが書いたもの");
+    if(y.publishBy&&y.status!=="公開済")sub.push("投稿予定日 "+md(y.publishBy));
+    if(y.status==="公開済"&&y.publishedAt)sub.push("投稿 "+md(y.publishedAt));
     if(y.status==="note下書き")act='<button class="on" data-open="'+esc(y.id)+'">確認・投稿する</button>';
-    else if(y.status==="原稿のみ")act='<button data-copy="'+esc(y.id)+'">本文を写す</button><button class="on" data-open="'+esc(y.id)+'">note を開く</button>';
+    else if(y.status==="原稿のみ"||(mine&&y.status==="確認済"))act='<button class="on" data-tonote="'+esc(y.id)+'">note に写す</button>';
     else if(y.status==="公開済")act=(y.url?'<a href="'+esc(y.url)+'" target="_blank" rel="noopener">サイト</a>　':'')+(y.noteUrl?'<a href="'+esc(y.noteUrl)+'" target="_blank" rel="noopener">note</a>':'');
-    return'<li><span class="tag '+(ST[y.status]||"")+'">'+esc(y.status)+'</span><span class="x">'+esc(y.title)+(y.status==="note下書き"?'<span class="sub">note の下書きに入っています'+(y.publishBy?'（投稿の目安 '+esc(md(y.publishBy))+'）':'')+'</span>':'')+'</span>'+act+'</li>'}).join(""):'<li class="note">まだありません</li>';
-  Array.prototype.forEach.call($("yomiList").querySelectorAll("[data-open]"),function(b){b.onclick=function(){var y=D.yomimono.filter(function(x){return x.id===b.getAttribute("data-open")})[0];window.open(yomiOpen(y),"_blank","noopener")}});
-  Array.prototype.forEach.call($("yomiList").querySelectorAll("[data-copy]"),function(b){b.onclick=function(){var y=D.yomimono.filter(function(x){return x.id===b.getAttribute("data-copy")})[0];copyText(y.title+"\n\n"+(y.noteText||y.body||""))}});
+    var click=mine&&y.status!=="公開済"&&y.status!=="note下書き";
+    return'<li'+(click?' class="click" data-edit="'+esc(y.id)+'"':'')+'><span class="tag '+(ST[y.status]||"")+'">'+esc(y.status)+'</span><span class="x">'+esc(y.title)+'<span class="sub">'+esc(sub.join("・"))+'</span></span>'+act+'</li>'}).join(""):'<li class="note">まだありません</li>';
+  function byId(id){return D.yomimono.filter(function(x){return x.id===id})[0]}
+  Array.prototype.forEach.call($("yomiList").querySelectorAll("[data-open]"),function(b){b.onclick=function(e){e.stopPropagation();window.open(yomiOpen(byId(b.getAttribute("data-open"))),"_blank","noopener")}});
+  Array.prototype.forEach.call($("yomiList").querySelectorAll("[data-tonote]"),function(b){b.onclick=function(e){e.stopPropagation();openToNote(byId(b.getAttribute("data-tonote")))}});
+  Array.prototype.forEach.call($("yomiList").querySelectorAll("li[data-edit]"),function(li){li.onclick=function(){openYomi(li.getAttribute("data-edit"))}});
 }
 var newsIdx=null;
 function openNews(i){var f=$("newsForm");newsIdx=i;var n=i==null?{date:today(),text:"",url:""}:NEWS[i];f.date.value=n.date||"";f.text.value=n.text||"";f.url.value=n.url||"";$("newsDel").hidden=(i==null);$("newsTitle").textContent=i==null?"お知らせを足す":"お知らせ";$("newsErr").textContent="";$("newsDlg").showModal()}
@@ -452,7 +497,58 @@ $("newsDel").onclick=function(){if(!window.confirm("このお知らせを消し�
 // 読みもの（note との行き来）
 var NOTE_DRAFTS="https://note.com/notes";
 function yomiOpen(y){return y.noteDraftUrl||NOTE_DRAFTS}
-function copyText(t){if(navigator.clipboard)navigator.clipboard.writeText(t).then(function(){window.alert("本文を写しました。note の編集画面に貼りつけてください。")},function(){window.prompt("この本文を写してください",t)});else window.prompt("この本文を写してください",t)}
+function inline(t){return esc(t).replace(/\[([^\]]+)\]\(((?:https:\/\/|\/)[^)\s]+)\)/g,function(m,a,u){if(u.charAt(0)==="/")u="https://teko-works.jp"+u;return'<a href="'+u+'">'+a+'</a>'})}
+function md2html(src){
+  return String(src||"").replace(/\r/g,"").split(/\n{2,}/).map(function(b){
+    var L=b.split("\n").filter(function(l){return l.trim()!==""}),o=[];
+    while(L.length&&/^##\s+/.test(L[0])){o.push("<h2>"+inline(L.shift().replace(/^##\s+/,""))+"</h2>")}
+    if(!L.length)return o.join("");
+    if(L.every(function(l){return/^-\s+/.test(l)}))o.push("<ul>"+L.map(function(l){return"<li>"+inline(l.replace(/^-\s+/,""))+"</li>"}).join("")+"</ul>");
+    else o.push("<p>"+L.map(inline).join("")+"</p>");
+    return o.join("");
+  }).join("");
+}
+function md2text(src){return String(src||"").replace(/^##\s+/gm,"■ ").replace(/\[([^\]]+)\]\(([^)]+)\)/g,"$1\n$2")}
+function copyRich(html,text){
+  if(navigator.clipboard&&window.ClipboardItem){
+    return navigator.clipboard.write([new ClipboardItem({"text/html":new Blob([html],{type:"text/html"}),"text/plain":new Blob([text],{type:"text/plain"})})]);
+  }
+  return navigator.clipboard?navigator.clipboard.writeText(text):Promise.reject(new Error("この端末では写せません"));
+}
+var tnY=null;
+function openToNote(y){tnY=y;$("toNoteName").textContent="「"+y.title+"」";$("tnErr").textContent="";$("toNoteDlg").showModal()}
+$("tnClose").onclick=function(){$("toNoteDlg").close();if(tnY&&tnY.status!=="note下書き"&&tnY._copied)markNote(tnY)};
+$("tnOpen").onclick=function(){window.open("https://note.com/notes/new","_blank","noopener")};
+$("tnTitle").onclick=function(){copyRich(esc(tnY.title),tnY.title).then(function(){$("tnErr").textContent="題を写しました。"},function(x){$("tnErr").textContent="写せませんでした："+x.message})};
+$("tnBody").onclick=function(){var body=tnY.body||"";copyRich(md2html(body),md2text(body)).then(function(){tnY._copied=true;$("tnErr").textContent="本文を写しました。note の本文の欄に貼りつけてください。"},function(x){$("tnErr").textContent="写せませんでした："+x.message})};
+function markNote(y){
+  var list=D.yomimono.map(function(x){if(x.id!==y.id)return x;var z=Object.assign({},x,{status:"note下書き",updatedAt:nowStr()});delete z._copied;return z});
+  putFile("yomimono",list,"読みもの：note に写した（"+y.title+"）").then(function(){D.yomimono=list;init()}).catch(function(x){window.alert(x.message)});
+}
+
+// 自分で書く
+var yomiId=null;
+function openYomi(id){
+  var f=$("yomiForm"),y=id?D.yomimono.filter(function(x){return x.id===id})[0]:{status:"下書き"};
+  yomiId=id||null;["title","publishBy","status","body"].forEach(function(k){f[k].value=y[k]||""});
+  $("yomiTitle").textContent=id?"読みもの（自分で書く）":"読みものを書く";
+  var c=$("yomiCheck");if(y.check){c.hidden=false;c.textContent="てこの確認（"+(y.checkedAt||"")+"）\n"+y.check}else c.hidden=true;
+  $("yomiErr").textContent="";$("yomiDlg").showModal();
+}
+$("addYomi").onclick=function(){openYomi(null)};
+$("yomiCancel").onclick=function(){$("yomiDlg").close()};
+function saveYomi(status,msg){
+  var f=$("yomiForm"),list=(D.yomimono||[]).slice(),idx=-1;list.forEach(function(y,i){if(y.id===yomiId)idx=i});
+  var y=idx>=0?Object.assign({},list[idx]):{id:"y-seki-"+Date.now(),author:"seki",createdAt:nowStr()};
+  y.title=f.title.value.trim();y.body=f.body.value.replace(/\s+$/,"");if(f.publishBy.value)y.publishBy=f.publishBy.value;else delete y.publishBy;
+  y.status=status;y.updatedAt=nowStr();
+  if(idx>=0)list[idx]=y;else list.push(y);
+  return putFile("yomimono",list,msg+"："+y.title+"（画面から）").then(function(){D.yomimono=list;yomiId=y.id});
+}
+$("yomiDraft").onclick=function(){if(!$("yomiForm").title.value.trim()){$("yomiErr").textContent="題を入れてください。";return}
+  saveYomi("下書き","読みものの下書き").then(function(){$("yomiDlg").close();init()}).catch(function(x){$("yomiErr").textContent=x.message})};
+$("yomiAsk").onclick=function(){var f=$("yomiForm");if(!f.title.value.trim()||!f.body.value.trim()){$("yomiErr").textContent="題と本文を入れてください。";return}
+  saveYomi("確認待ち","読みものの確認を頼む").then(function(){$("yomiDlg").close();init();window.alert("確認を頼みました。てこが確かめて、昼か夜のうちに結果をここに書きます。")}).catch(function(x){$("yomiErr").textContent=x.message})};
 
 // ── 案件の編集 ──
 var FIELDS=["no","status","client","title","received","replied","amount","quoteNo","quoteDate","due","delivered","invoiceNo","invoiceDate","payBy","paidDate","paidAmount","memo"];
