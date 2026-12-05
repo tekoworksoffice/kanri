@@ -83,6 +83,26 @@ details{font-size:12px;color:var(--ink2)} details summary{cursor:pointer}
 #setup p{font-size:14px;color:var(--ink2)}
 #setup input{width:100%;font-family:monospace;font-size:13px;padding:10px;border:1px solid var(--ink2);border-radius:3px;margin:10px 0}
 #setup .err{color:var(--red);font-size:13px;min-height:1.4em}
+.alerts{border:1px solid var(--red);background:var(--red-soft);border-radius:4px;padding:14px 18px;margin-bottom:22px}
+.alerts h2{color:var(--red);margin-bottom:8px}.alerts h2::before{background:var(--red)}
+.alerts ul{margin:0;padding:0;list-style:none}.alerts li{padding:6px 0;font-size:14px;border-top:1px solid #ecd3cb;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.alerts li:first-child{border-top:0}.alerts li button{font-size:12px;padding:3px 10px}
+.alerts.calm{border-color:var(--line);background:var(--card)}.alerts.calm h2{color:var(--ink)}.alerts.calm h2::before{background:var(--green)}
+.tag.warn{background:#f6ecd2;color:#8a6414}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--brass-soft)}
+td .due{display:block;font-size:12px}td .due.red{color:var(--red);font-weight:700}td .due.amber{color:#8a6414;font-weight:700}
+.cardhead{display:flex;justify-content:space-between;align-items:center;gap:10px}.cardhead h2{margin:0}
+dialog#dealDlg{overflow:auto;border:0;border-radius:6px;padding:0;width:min(94vw,560px);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.25);background:var(--card);color:var(--ink)}
+dialog#dealDlg::backdrop{background:rgba(31,29,26,.45)}
+#dealDlg form{padding:20px 22px}
+#dealDlg .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+#dealDlg label{display:block;font-size:12px;color:var(--ink2)}
+#dealDlg input,#dealDlg select,#dealDlg textarea{width:100%;font-family:var(--gothic);font-size:14px;padding:7px 9px;border:1px solid #cfc8b8;border-radius:3px;background:#fff;color:var(--ink);margin-top:3px}
+#dealDlg textarea{min-height:64px}
+#dealDlg .full{grid-column:1/-1}
+#dealDlg .hint{font-size:12px;color:var(--mute);margin:10px 0 0}
+#dealDlg .err{color:var(--red);font-size:13px;min-height:1.4em;margin-top:8px}
+#dealDlg .row{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;position:sticky;bottom:0;background:var(--card);padding:10px 0 2px}
 #loading{text-align:center;color:var(--mute);margin:120px 0;font-family:var(--mincho)}
 @media (max-width:760px){
   .kpis{grid-template-columns:repeat(2,1fr)}
@@ -114,6 +134,8 @@ details{font-size:12px;color:var(--ink2)} details summary{cursor:pointer}
     </div>
   </header>
 
+  <section id="alerts" class="alerts" hidden></section>
+
   <section>
     <div class="kpis" id="kpis"></div>
   </section>
@@ -133,7 +155,8 @@ details{font-size:12px;color:var(--ink2)} details summary{cursor:pointer}
 
   <section class="grid2">
     <div class="card">
-      <h2>案件</h2>
+      <div class="cardhead"><h2>案件</h2><button id="addDeal">＋ 案件を足す</button></div>
+      <p class="note" style="margin:6px 0 4px">行を押すと、状態や日付を直せます。</p>
       <div class="scroll"><table id="deals"></table></div>
     </div>
     <div class="card">
@@ -155,12 +178,40 @@ details{font-size:12px;color:var(--ink2)} details summary{cursor:pointer}
   </section>
 </div>
 
+<dialog id="dealDlg">
+  <form method="dialog" id="dealForm">
+    <h2 id="dealTitle">案件</h2>
+    <div class="grid">
+      <div><label>番号<input name="no" readonly></label></div>
+      <div><label>状態<select name="status"></select></label></div>
+      <div class="full"><label>お客さま<input name="client" required></label></div>
+      <div class="full"><label>内容<input name="title"></label></div>
+      <div><label>受付日<input name="received" type="date"></label></div>
+      <div><label>お返事した日<input name="replied" type="date"></label></div>
+      <div><label>金額（円）<input name="amount" type="number" min="0" step="1"></label></div>
+      <div><label>見積番号<input name="quoteNo" placeholder="T-2027-001"></label></div>
+      <div><label>見積を出した日<input name="quoteDate" type="date"></label></div>
+      <div><label>納期<input name="due" type="date"></label></div>
+      <div><label>納品日<input name="delivered" type="date"></label></div>
+      <div><label>請求番号<input name="invoiceNo" placeholder="S-2027-001"></label></div>
+      <div><label>請求日<input name="invoiceDate" type="date"></label></div>
+      <div><label>入金期限<input name="payBy" type="date"></label></div>
+      <div><label>入金日<input name="paidDate" type="date"></label></div>
+      <div><label>入金額（円）<input name="paidAmount" type="number" min="0" step="1"></label></div>
+      <div class="full"><label>メモ<textarea name="memo"></textarea></label></div>
+    </div>
+    <p class="hint" id="dealHint"></p>
+    <div class="err" id="dealErr"></div>
+    <div class="row"><button type="button" id="dealCancel">閉じる</button><button type="submit" class="on" id="dealSave">保存する</button></div>
+  </form>
+</dialog>
+
 <script>
 (function(){
 "use strict";
 var OWNER="tekoworksoffice", REPO="daicho-data", KEY="teko-daicho-key";
 var STATUSES=["相談","見積済","受注","制作中","納品済","請求済","入金済","見送り"];
-var D=null, year=null, month="all";
+var D=null, year=null, month="all", SHA={}, editing=null;
 
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
@@ -173,11 +224,14 @@ function show(id){["setup","loading","app"].forEach(function(x){$(x).hidden=(x!=
 
 function fetchFile(name,key){
   return fetch("https://api.github.com/repos/"+OWNER+"/"+REPO+"/contents/data/"+name+".json?t="+Date.now(),{
-    headers:{"Authorization":"Bearer "+key,"Accept":"application/vnd.github.raw+json"},cache:"no-store"
+    headers:{"Authorization":"Bearer "+key,"Accept":"application/vnd.github+json"},cache:"no-store"
   }).then(function(r){
     if(r.status===401||r.status===403||r.status===404){var e=new Error("key");e.key=true;throw e}
     if(!r.ok)throw new Error("HTTP "+r.status);
     return r.json();
+  }).then(function(j){
+    SHA[name]=j.sha;
+    return JSON.parse(decodeURIComponent(escape(atob(String(j.content).replace(/\s/g,"")))));
   });
 }
 function load(key){
@@ -198,6 +252,25 @@ function start(){
   });
 }
 
+// 祝日（土日のほかに、営業日から除く日）
+var HOLIDAYS={"2026-12-31":1,"2027-01-01":1,"2027-01-11":1,"2027-02-11":1,"2027-02-23":1,"2027-03-22":1,"2027-04-29":1,"2027-05-03":1,"2027-05-04":1,"2027-05-05":1,"2027-07-19":1,"2027-08-11":1,"2027-09-20":1,"2027-09-23":1,"2027-10-11":1,"2027-11-03":1,"2027-11-23":1};
+function ymd(d){var p=function(x){return("0"+x).slice(-2)};return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())}
+function addDays(s,n){var d=new Date(s+"T00:00:00");d.setDate(d.getDate()+n);return ymd(d)}
+function addBiz(s,n){var d=new Date(s+"T00:00:00");while(n>0){d.setDate(d.getDate()+1);var w=d.getDay();if(w!==0&&w!==6&&!HOLIDAYS[ymd(d)])n--}return ymd(d)}
+function md(s){return s?(+s.slice(5,7))+"/"+(+s.slice(8,10)):""}
+// 案件ごとの「次の期日」と、遅れの度合い（red：過ぎた／amber：近い）
+function nextDue(d){
+  var t=today(),s=d.status;
+  function lv(date,soon){return date<t?"red":(date<=addDays(t,soon)?"amber":"")}
+  if(s==="相談"&&!d.replied&&d.received){var r=addBiz(d.received,2);return{label:"お返事 "+md(r)+"まで",date:r,level:lv(r,1),what:"お返事"}}
+  if(s==="相談"&&d.replied)return{label:"お返事済 "+md(d.replied),date:"",level:""};
+  if(s==="見積済"){var q=d.quoteDate||d.received;if(!q)return{label:"",date:"",level:""};var f=addDays(q,30);return{label:"見積から"+Math.max(0,Math.round((new Date(t)-new Date(q))/864e5))+"日",date:f,level:f<t?"amber":"",what:"見積のその後の確認"}}
+  if((s==="受注"||s==="制作中")&&d.due)return{label:"納期 "+md(d.due),date:d.due,level:lv(d.due,7),what:"納期"};
+  if(s==="納品済")return{label:"請求を出す",date:d.delivered||"",level:d.delivered&&addDays(d.delivered,7)<t?"amber":"",what:"請求"};
+  if(s==="請求済"&&d.payBy)return{label:"入金 "+md(d.payBy)+"まで",date:d.payBy,level:d.payBy<t?"red":"",what:"入金"};
+  if(s==="入金済")return{label:"入金済 "+md(d.paidDate),date:"",level:""};
+  return{label:"",date:"",level:""};
+}
 function kindOf(name){var a=(D.accounts||[]).filter(function(x){return x.name===name})[0];return a?a.kind:null}
 
 function init(){
@@ -249,10 +322,22 @@ function render(){
   var cmax=1;STATUSES.forEach(function(s){cmax=Math.max(cmax,cnt[s])});
   $("pipe").innerHTML=STATUSES.map(function(s){return'<div class="prow"><span>'+s+'</span><div class="ptrack"><div class="pfill" style="width:'+(cnt[s]/cmax*100)+'%"></div></div><span class="n">'+cnt[s]+'件</span></div>'}).join("");
   var t=today();
-  $("deals").innerHTML=deals.length?'<thead><tr><th>番号</th><th>お客さま・内容</th><th>状態</th><th class="num">金額</th><th class="hide-sm">期日</th></tr></thead><tbody>'+deals.map(function(d){
-    var late=d.status==="請求済"&&d.payBy&&d.payBy<t;
-    var due=d.status==="請求済"?(d.payBy?"入金 "+d.payBy:""):(d.due?"納期 "+d.due:"");
-    return'<tr><td class="date">'+esc(d.no)+'</td><td>'+esc(d.client)+'<span class="sub">'+esc(d.title)+'</span></td><td><span class="tag'+(late?" alert":"")+'">'+esc(d.status)+(late?"・期限切れ":"")+'</span></td><td class="num">'+(d.amount?yen(d.amount):"—")+'</td><td class="date hide-sm">'+esc(due)+'</td></tr>'}).join("")+'</tbody>':'<tr><td class="empty">案件はまだありません</td></tr>';
+  $("deals").innerHTML=deals.length?'<thead><tr><th>番号</th><th>お客さま・内容</th><th>状態</th><th class="num">金額</th><th>期日</th></tr></thead><tbody>'+deals.map(function(d){
+    var n=nextDue(d);
+    return'<tr class="click" data-id="'+esc(d.id)+'"><td class="date">'+esc(d.no)+'</td><td>'+esc(d.client)+'<span class="sub">'+esc(d.title)+'</span></td><td><span class="tag'+(n.level==="red"?" alert":n.level==="amber"?" warn":"")+'">'+esc(d.status)+'</span></td><td class="num">'+(d.amount?yen(d.amount):"—")+'</td><td class="date"><span class="due '+n.level+'">'+esc(n.label)+(n.level==="red"?"・遅れ":"")+'</span></td></tr>'}).join("")+'</tbody>':'<tr><td class="empty">案件はまだありません</td></tr>';
+  Array.prototype.forEach.call($("deals").querySelectorAll("tr.click"),function(tr){tr.onclick=function(){openDeal(tr.getAttribute("data-id"))}});
+
+  // 対応が要ること
+  var A=[];deals.forEach(function(d){var n=nextDue(d);if(n.level)A.push({d:d,n:n})});
+  A.sort(function(a,b){return(a.n.level===b.n.level?0:a.n.level==="red"?-1:1)||(a.n.date<b.n.date?-1:1)});
+  var al=$("alerts");
+  if(A.length){
+    al.className="alerts";al.hidden=false;
+    al.innerHTML='<h2>対応が要ること（'+A.length+'件）</h2><ul>'+A.map(function(x){
+      var msg=x.n.level==="red"?x.n.what+"の期日を過ぎています":x.n.what+"の期日が近づいています";
+      return'<li><span class="tag '+(x.n.level==="red"?"alert":"warn")+'">'+(x.n.level==="red"?"遅れ":"もうすぐ")+'</span><b>'+esc(x.d.no)+'</b>'+esc(x.d.client)+'　'+esc(msg)+'（'+esc(x.n.label)+'）<button data-id="'+esc(x.d.id)+'">開く</button></li>'}).join("")+'</ul>';
+    Array.prototype.forEach.call(al.querySelectorAll("button"),function(b){b.onclick=function(){openDeal(b.getAttribute("data-id"))}});
+  }else{al.className="alerts calm";al.hidden=false;al.innerHTML='<h2>対応が要ること</h2><p class="note" style="margin:0">遅れている案件はありません。</p>'}
 
   // 仕訳
   var ms={};J.forEach(function(j){ms[j.date.slice(5,7)]=1});
@@ -270,18 +355,97 @@ function render(){
   var badAcc=(D.journal||[]).filter(function(j){return!names[j.dr]||!names[j.cr]});
   var noVou=(D.journal||[]).filter(function(j){return(+j.amount>0)&&!j.voucher});
   var nos={},dup=[];(D.deals||[]).forEach(function(d){["no","quoteNo","invoiceNo"].forEach(function(f){if(d[f]){if(nos[d[f]])dup.push(d[f]);nos[d[f]]=1}})});
-  var late=(D.deals||[]).filter(function(d){return d.status==="請求済"&&d.payBy&&d.payBy<t});
+  var late=(D.deals||[]).filter(function(d){return nextDue(d).level==="red"});
   var ids={},dupJ=[];(D.journal||[]).forEach(function(j){if(ids[j.id])dupJ.push(j.id);ids[j.id]=1});
   var C=[
     [!badAcc.length,"科目",badAcc.length?"一覧にない科目 "+badAcc.length+"件（"+badAcc.map(function(j){return j.id}).join("、")+"）":"すべて一覧の科目"],
     [!noVou.length,"証憑",noVou.length?"証憑のない支出 "+noVou.length+"件（"+noVou.map(function(j){return j.id}).join("、")+"）":"支出はすべて証憑あり"],
     [!dup.length&&!dupJ.length,"番号",(dup.length||dupJ.length)?"重なっている番号："+dup.concat(dupJ).join("、"):"重なりなし"],
-    [!late.length,"入金期限",late.length?"期限を過ぎた請求 "+late.length+"件（"+late.map(function(d){return d.no}).join("、")+"）":"期限切れなし"]
+    [!late.length,"期日",late.length?"期日を過ぎた案件 "+late.length+"件（"+late.map(function(d){return d.no}).join("、")+"）":"遅れなし"]
   ];
   $("checks").innerHTML=C.map(function(c){return'<li><span class="mk '+(c[0]?"ok":"ng")+'">'+(c[0]?"✓":"!")+'</span><span><b>'+c[1]+'</b>　'+esc(c[2])+'</span></li>'}).join("");
 
   $("rules").innerHTML=(D.rules||[]).map(function(r){return'<li>'+esc(r)+'</li>'}).join("");
 }
+
+// ── 案件の編集 ──
+var FIELDS=["no","status","client","title","received","replied","amount","quoteNo","quoteDate","due","delivered","invoiceNo","invoiceDate","payBy","paidDate","paidAmount","memo"];
+var NUMS={amount:1,paidAmount:1};
+$("dealForm").status.innerHTML=STATUSES.map(function(s){return"<option>"+s+"</option>"}).join("");
+function nextNo(prefix,field){var y=today().slice(0,4),mx=0;(D.deals||[]).forEach(function(d){var m=String(d[field]||"").match(new RegExp("^"+prefix+"-"+y+"-(\\d+)$"));if(m)mx=Math.max(mx,+m[1])});return prefix+"-"+y+"-"+("00"+(mx+1)).slice(-3)}
+function openDeal(id){
+  var f=$("dealForm"),d;
+  if(id){d=(D.deals||[]).filter(function(x){return x.id===id})[0];if(!d)return;editing=id;$("dealTitle").textContent="案件 "+d.no}
+  else{d={no:nextNo("A","no"),status:"相談",received:today(),amount:0};editing=null;$("dealTitle").textContent="案件を足す"}
+  FIELDS.forEach(function(k){f[k].value=d[k]==null?"":d[k]});
+  $("dealErr").textContent="";hint();
+  $("dealDlg").showModal();
+}
+function hint(){
+  var f=$("dealForm"),s=f.status.value,h="";
+  if(s==="相談")h="お返事したら「お返事した日」を入れると、遅れの知らせが消えます。";
+  else if(s==="見積済")h="見積を出した日から30日たつと、その後の確認を知らせます。";
+  else if(s==="受注"||s==="制作中")h="納期を入れると、7日前から知らせます。";
+  else if(s==="請求済")h="金額・請求日を入れて保存すると、売上の仕訳（売掛金／売上高）を自動で入れます。入金期限が空なら、請求日の翌月末を入れます。";
+  else if(s==="入金済")h="入金日・入金額を入れて保存すると、入金の仕訳（普通預金／売掛金）を自動で入れます。差があれば振込手数料（支払手数料）として入れます。";
+  $("dealHint").textContent=h;
+}
+$("dealForm").status.onchange=hint;
+$("dealCancel").onclick=function(){$("dealDlg").close()};
+$("addDeal").onclick=function(){openDeal(null)};
+
+function b64(s){return btoa(unescape(encodeURIComponent(s)))}
+function putFile(name,obj,msg){
+  return fetch("https://api.github.com/repos/"+OWNER+"/"+REPO+"/contents/data/"+name+".json",{method:"PUT",
+    headers:{"Authorization":"Bearer "+getKey(),"Accept":"application/vnd.github+json"},
+    body:JSON.stringify({message:msg,content:b64(JSON.stringify(obj,null,1)+"\n"),sha:SHA[name],committer:{name:"tekoworksoffice",email:"info@teko-works.jp"}})
+  }).then(function(r){
+    if(r.status===403||r.status===401){var e=new Error("この鍵は読み取り専用のため、保存できません。");throw e}
+    if(r.status===409||r.status===422){throw new Error("ほかの場所で台帳が更新されていました。「読み直す」を押してから、もう一度保存してください。")}
+    if(!r.ok)throw new Error("保存できませんでした（"+r.status+"）。");
+    return r.json();
+  }).then(function(j){SHA[name]=j.content.sha;return j});
+}
+function nowStr(){var d=new Date(),p=function(x){return("0"+x).slice(-2)};return ymd(d)+" "+p(d.getHours())+":"+p(d.getMinutes())}
+function endOfNextMonth(s){var d=new Date(s+"T00:00:00");return ymd(new Date(d.getFullYear(),d.getMonth()+2,0))}
+function nextJid(date,arr){var base=date.replace(/-/g,""),mx=0;(arr||[]).forEach(function(j){if(String(j.id).indexOf(base+"-")===0)mx=Math.max(mx,+String(j.id).split("-")[1]||0)});return base+"-"+("0"+(mx+1)).slice(-2)}
+
+$("dealForm").onsubmit=function(e){
+  e.preventDefault();
+  var f=$("dealForm"),err=$("dealErr");err.textContent="";
+  var v={};FIELDS.forEach(function(k){var x=f[k].value.trim();if(x!=="")v[k]=NUMS[k]?Math.round(+x):x});
+  if(!v.client){err.textContent="お客さまを入れてください。";return}
+  var deals=(D.deals||[]).slice(),journal=(D.journal||[]).slice(),idx=-1,old={};
+  if(editing){deals.forEach(function(d,i){if(d.id===editing)idx=i});old=deals[idx];v=Object.assign({},old,v);FIELDS.forEach(function(k){if(f[k].value.trim()==="")delete v[k]});v.id=old.id;if(old.mailId)v.mailId=old.mailId;if(old.referrer)v.referrer=old.referrer}
+  else{v.id="manual-"+Date.now();v.referrer=v.referrer||"直接";}
+  var jn=[];
+  if(v.status==="請求済"||v.status==="入金済"){
+    if(!v.amount){err.textContent="請求の金額を入れてください。";return}
+    if(!v.invoiceDate){err.textContent="請求日を入れてください。";return}
+    if(!v.invoiceNo)v.invoiceNo=nextNo("S","invoiceNo");
+    if(!v.payBy)v.payBy=endOfNextMonth(v.invoiceDate);
+    var has=journal.some(function(j){return j.dealNo===v.no&&j.cr==="売上高"});
+    if(!has){var j1={id:nextJid(v.invoiceDate,journal),date:v.invoiceDate,desc:v.title||"制作料",party:v.client,dr:"売掛金",cr:"売上高",amount:v.amount,voucher:v.invoiceNo+"（請求書の控え）",memo:"請求 "+v.invoiceNo+"。画面から自動で記帳",dealNo:v.no};journal.push(j1);jn.push(j1)}
+  }
+  if(v.status==="入金済"){
+    if(!v.paidDate||!v.paidAmount){err.textContent="入金日と入金額を入れてください。";return}
+    if(v.paidAmount>v.amount){err.textContent="入金額が請求の金額より多くなっています。確かめてください。";return}
+    var hasP=journal.some(function(j){return j.dealNo===v.no&&j.dr==="普通預金"&&j.cr==="売掛金"});
+    if(!hasP){
+      var j2={id:nextJid(v.paidDate,journal),date:v.paidDate,desc:"入金 "+(v.title||""),party:v.client,dr:"普通預金",cr:"売掛金",amount:v.paidAmount,voucher:"口座の明細 "+v.paidDate,memo:"請求 "+v.invoiceNo+" の入金。画面から自動で記帳",dealNo:v.no};journal.push(j2);jn.push(j2);
+      var fee=v.amount-v.paidAmount;
+      if(fee>0){var j3={id:nextJid(v.paidDate,journal),date:v.paidDate,desc:"振込手数料（差し引き）",party:v.client,dr:"支払手数料",cr:"売掛金",amount:fee,voucher:"口座の明細 "+v.paidDate,memo:"請求額と入金額の差。画面から自動で記帳",dealNo:v.no};journal.push(j3);jn.push(j3)}
+    }
+  }
+  if(editing)deals[idx]=v;else deals.push(v);
+  var btn=$("dealSave");btn.disabled=true;btn.textContent="保存しています";
+  var p=putFile("deals",deals,"案件の更新："+v.no+" "+v.status+"（画面から）");
+  if(jn.length)p=p.then(function(){return putFile("journal",journal,"仕訳："+jn.map(function(j){return j.date+" "+j.dr+"／"+j.cr+" "+j.amount}).join("、")+"（画面から）")});
+  p=p.then(function(){var st=Object.assign({},D.state||{},{updatedAt:nowStr(),note:"画面から "+v.no+" を更新"});return putFile("state",st,"更新日時（画面から）").then(function(){D.state=st})});
+  p.then(function(){D.deals=deals;D.journal=journal;$("dealDlg").close();init()})
+   .catch(function(x){err.textContent=x.message})
+   .then(function(){btn.disabled=false;btn.textContent="保存する"});
+};
 
 $("keySave").onclick=function(){var k=$("keyInput").value.trim();if(!k){$("keyErr").textContent="鍵を貼りつけてください。";return}setKey(k);$("keyInput").value="";$("keyErr").textContent="";start()};
 $("keyInput").addEventListener("keydown",function(e){if(e.key==="Enter")$("keySave").click()});
