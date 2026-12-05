@@ -109,6 +109,14 @@ dialog.dlg::backdrop{background:rgba(31,29,26,.45)}
 .list{list-style:none;margin:0;padding:0}.list li{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .list li .d{color:var(--ink2);white-space:nowrap;font-size:12px}.list li .x{flex:1}.list li button{font-size:12px;padding:3px 10px;white-space:nowrap}.list li a{font-size:12px;white-space:nowrap}
 .list .sub{display:block;font-size:11px;color:var(--mute)}.list li.click{cursor:pointer}.list li.click:hover{background:var(--brass-soft)}
+.rc-fab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:20;background:var(--ink);color:var(--paper);border:0;border-radius:28px;padding:14px 20px;font-size:15px;font-weight:700;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.rc-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:6px 0 4px}
+.rc-pick label.big{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:1px dashed var(--brass);border-radius:6px;padding:18px 8px;background:var(--brass-soft);font-size:14px;color:var(--ink);cursor:pointer;text-align:center}
+.rc-pick label.big b{font-size:16px}.rc-pick input[type=file]{position:absolute;width:1px;height:1px;opacity:0}
+.rc-thumbs{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.rc-thumbs img{height:72px;border:1px solid var(--line);border-radius:3px}
+.rc-thumbs span{font-size:12px;border:1px solid var(--line);border-radius:3px;padding:4px 8px}
+.rc-view img{max-width:100%;max-height:55vh;object-fit:contain;cursor:zoom-in;border:1px solid var(--line);border-radius:3px;display:block;margin:6px 0}
+.rc-ok{background:var(--brass-soft);border-radius:3px;padding:10px 12px;font-size:13px;margin-top:10px}
 .ay-road{position:relative;height:64px;margin:14px 8px 6px}
 .ay-line{position:absolute;left:0;right:0;top:28px;height:4px;background:var(--brass-soft);border-radius:2px}
 .ay-done{position:absolute;left:0;top:28px;height:4px;background:var(--brass);border-radius:2px}
@@ -161,7 +169,7 @@ dialog.dlg::backdrop{background:rgba(31,29,26,.45)}
     <h1>てこ 台帳<small>帳簿と案件</small></h1>
     <div class="meta">
       <div>最終更新 <span id="updatedAt">—</span></div>
-      <div><select id="yearSel" aria-label="年"></select><button id="reload">読み直す</button><button id="forget">この端末から鍵を外す</button></div>
+      <div><button class="on" id="rcHead">領収書を送る</button><select id="yearSel" aria-label="年"></select><button id="reload">読み直す</button><button id="forget">この端末から鍵を外す</button></div>
     </div>
   </header>
 
@@ -227,6 +235,12 @@ dialog.dlg::backdrop{background:rgba(31,29,26,.45)}
     </div>
   </section>
 
+  <section class="card" id="rcSec">
+    <div class="cardhead"><h2>領収書</h2><button id="rcAdd">＋ 領収書を送る</button></div>
+    <p class="note" style="margin:6px 0 4px">スマホで撮って送ると、てこが読み取って仕訳に入れます（毎朝）。紙の原本は、月ごとの封筒に入れて保管してください。<span id="rcNote"></span></p>
+    <ul class="list" id="rcList"></ul>
+  </section>
+
   <section class="card">
     <h2>仕訳</h2>
     <div class="tabs" id="monthTabs"></div>
@@ -237,6 +251,47 @@ dialog.dlg::backdrop{background:rgba(31,29,26,.45)}
     <details><summary>仕訳の決めごと</summary><ul id="rules"></ul></details>
   </section>
 </div>
+
+<button class="rc-fab" id="rcFab" hidden>領収書を送る</button>
+
+<dialog id="rcDlg" class="dlg">
+  <form method="dialog" id="rcForm">
+    <h2>領収書を送る</h2>
+    <div class="rc-pick">
+      <label class="big"><b>カメラで撮る</b><span class="note">紙の領収書・レシート</span><input type="file" name="cam" accept="image/*" capture="environment"></label>
+      <label class="big"><b>写真・PDFを選ぶ</b><span class="note">撮ってある写真、メールで届いたPDF（いくつでも）</span><input type="file" name="pick" accept="image/*,application/pdf" multiple></label>
+    </div>
+    <div class="rc-thumbs" id="rcThumbs"></div>
+    <div class="grid">
+      <div class="full"><label>受け取り方<select name="kind"><option>紙の領収書・レシート</option><option>メール・サイトで受け取ったもの</option></select></label></div>
+      <div><label>払い方<select name="pay"><option>個人のカード</option><option>現金</option><option>事業の口座</option><option>電子マネー・QR</option><option>その他</option></select></label></div>
+      <div><label>何のための支出か（なくても可）<input name="note" maxlength="80" placeholder="例：見本の印刷用紙"></label></div>
+    </div>
+    <p class="hint">撮るときは、全体が入るように、明るい所で。長いレシートは2枚に分けて撮っても構いません（1回で送れば1件として扱います）。PDF・画面の写しは、そのまま保存します。</p>
+    <div class="err" id="rcErr"></div>
+    <div class="row"><button type="button" id="rcCancel">閉じる</button><button type="submit" class="on" id="rcSend">送る</button></div>
+  </form>
+</dialog>
+
+<dialog id="rcDone" class="dlg">
+  <form method="dialog">
+    <h2>受け取りました</h2>
+    <div class="rc-ok" id="rcDoneMsg"></div>
+    <div class="row"><button type="button" id="rcMore">続けて送る</button><button type="submit" class="on">閉じる</button></div>
+  </form>
+</dialog>
+
+<dialog id="rcView" class="dlg">
+  <form method="dialog" id="rcViewForm">
+    <h2 id="rcViewTitle">領収書</h2>
+    <div class="note" id="rcViewMeta"></div>
+    <div class="check" id="rcViewAsk" hidden></div>
+    <div id="rcReplyBox" hidden><label style="font-size:12px;color:var(--ink2)">答え<textarea name="reply" placeholder="例：事業の打ち合わせの飲み物代です"></textarea></label></div>
+    <div class="rc-view" id="rcViewImgs"></div>
+    <div class="err" id="rcViewErr"></div>
+    <div class="row"><button type="button" id="rcSkip">記帳しない</button><span style="flex:1"></span><button type="button" id="rcViewClose">閉じる</button><button type="button" class="on" id="rcReply" hidden>答えを送る</button></div>
+  </form>
+</dialog>
 
 <dialog id="dealDlg" class="dlg">
   <form method="dialog" id="dealForm">
@@ -356,8 +411,8 @@ var NEWS=null,NEWS_SHA=null;
 function loadNews(){return ghGet(SITE,"assets/news.json").then(function(f){NEWS=JSON.parse(f.text);NEWS_SHA=f.sha}).catch(function(){NEWS=null})}
 function load(key){
   var names=["journal","deals","accounts","rules","state","yomimono"];
-  return Promise.all(names.map(function(n){return fetchFile(n,key)}).concat([fetchFile("ayumi",key).catch(function(){return null})])).then(function(a){
-    var o={};names.forEach(function(n,i){o[n]=a[i]});o.ayumi=a[names.length];return o;
+  return Promise.all(names.map(function(n){return fetchFile(n,key)}).concat([fetchFile("ayumi",key).catch(function(){return null}),fetchFile("receipts",key).catch(function(){return[]})])).then(function(a){
+    var o={};names.forEach(function(n,i){o[n]=a[i]});o.ayumi=a[names.length];o.receipts=a[names.length+1]||[];return o;
   });
 }
 window.__tekoLoad=load; // 検証用に差し替えできるように
@@ -366,7 +421,7 @@ function start(){
   var key=getKey();
   if(!key){show("setup");return}
   show("loading");
-  window.__tekoLoad(key).then(function(d){D=d;D.yomimono=D.yomimono||[];return loadNews()}).then(function(){init();show("app")}).catch(function(e){
+  window.__tekoLoad(key).then(function(d){D=d;D.yomimono=D.yomimono||[];return loadNews()}).then(function(){init();show("app");$("rcFab").hidden=false;if(/[?&]r=1/.test(location.search)&&!$("rcDlg").open)openRcSend()}).catch(function(e){
     if(e.key){dropKey();show("setup");$("keyErr").textContent="鍵が使えませんでした。もう一度入れてください。"}
     else{show("setup");$("keyErr").textContent="読み込めませんでした（"+e.message+"）。通信を確かめて、もう一度お試しください。"}
   });
@@ -452,15 +507,17 @@ function render(){
   A.sort(function(a,b){return(a.n.level===b.n.level?0:a.n.level==="red"?-1:1)||(a.n.date<b.n.date?-1:1)});
   var YD=(D.yomimono||[]).filter(function(y){return y.status==="note下書き"||y.status==="原稿のみ"||(y.author==="seki"&&(y.status==="確認済"||y.status==="要修正"))});
   var TD=ayLate();
+  var RQ=(D.receipts||[]).filter(function(r){return r.status==="要確認"});
   var al=$("alerts");
-  if(A.length||YD.length||TD.length){
+  if(A.length||YD.length||TD.length||RQ.length){
     al.className="alerts";al.hidden=false;
-    al.innerHTML='<h2>対応が要ること（'+(A.length+YD.length+TD.length)+'件）</h2><ul>'+TD.map(function(t){return'<li><span class="tag alert">予定</span>期日を過ぎています：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）<button data-ayjump="1">予定を見る</button></li>'}).join("")+YD.map(function(y){
+    al.innerHTML='<h2>対応が要ること（'+(A.length+YD.length+TD.length+RQ.length)+'件）</h2><ul>'+RQ.map(function(r){return'<li><span class="tag alert">領収書</span>確かめたいことがあります：<b>'+esc(r.ask||"内容の確認")+'</b><button data-rcopen="'+esc(r.id)+'">開く</button></li>'}).join("")+TD.map(function(t){return'<li><span class="tag alert">予定</span>期日を過ぎています：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）<button data-ayjump="1">予定を見る</button></li>'}).join("")+YD.map(function(y){
       if(y.status==="note下書き")return'<li><span class="tag warn">読みもの</span>下書きができました：<b>'+esc(y.title)+'</b>'+(y.publishBy?'（投稿予定日 '+esc(md(y.publishBy))+'）':'')+'<button class="on" data-yopen="'+esc(y.id)+'">確認・投稿する</button></li>';
       if(y.status==="要修正")return'<li><span class="tag alert">読みもの</span>確認の結果、直したほうがよい点があります：<b>'+esc(y.title)+'</b><button data-yedit="'+esc(y.id)+'">開く</button></li>';
       return'<li><span class="tag warn">読みもの</span>'+(y.status==="確認済"?"確認が済みました":"原稿ができました")+'：<b>'+esc(y.title)+'</b>'+(y.publishBy?'（投稿予定日 '+esc(md(y.publishBy))+'）':'')+'<button class="on" data-ytonote="'+esc(y.id)+'">note に写す</button></li>'}).join("")+A.map(function(x){
       var msg=x.n.level==="red"?x.n.what+"の期日を過ぎています":x.n.what+"の期日が近づいています";
       return'<li><span class="tag '+(x.n.level==="red"?"alert":"warn")+'">'+(x.n.level==="red"?"遅れ":"もうすぐ")+'</span><b>'+esc(x.d.no)+'</b>'+esc(x.d.client)+'　'+esc(msg)+'（'+esc(x.n.label)+'）<button data-id="'+esc(x.d.id)+'">開く</button></li>'}).join("")+'</ul>';
+    Array.prototype.forEach.call(al.querySelectorAll("button[data-rcopen]"),function(b){b.onclick=function(){openRc(b.getAttribute("data-rcopen"))}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-ayjump]"),function(b){b.onclick=function(){$("aySec").scrollIntoView({behavior:"smooth"})}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-id]"),function(b){b.onclick=function(){openDeal(b.getAttribute("data-id"))}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-yopen]"),function(b){b.onclick=function(){var y=D.yomimono.filter(function(x){return x.id===b.getAttribute("data-yopen")})[0];window.open(yomiOpen(y),"_blank","noopener")}});
@@ -476,7 +533,7 @@ function render(){
   var JJ=month==="all"?J:J.filter(function(j){return j.date.slice(5,7)===month});
   var total=0;JJ.forEach(function(j){total+=+j.amount||0});
   $("journal").innerHTML=JJ.length?'<thead><tr><th>日付</th><th>内容・相手先</th><th>借方</th><th>貸方</th><th class="num">金額</th><th class="hide-sm">証憑</th></tr></thead><tbody>'+JJ.map(function(j){
-    return'<tr><td class="date">'+esc(j.date.slice(5).replace("-","/"))+'</td><td>'+esc(j.desc)+'<span class="sub">'+esc(j.party)+(j.memo?'　<details style="display:inline"><summary>メモ</summary>'+esc(j.memo)+'</details>':'')+'</span></td><td>'+esc(j.dr)+'</td><td>'+esc(j.cr)+'</td><td class="num">'+yen(j.amount)+'</td><td class="hide-sm">'+(j.voucher?'<span class="tag">あり</span>':'<span class="tag alert">なし</span>')+'</td></tr>'}).join("")+'</tbody><tfoot><tr><td></td><td class="note">'+JJ.length+'件</td><td></td><td></td><td class="num"><b>'+yen(total)+'</b></td><td class="hide-sm"></td></tr></tfoot>':'<tr><td class="empty">この期間の仕訳はありません</td></tr>';
+    return'<tr><td class="date">'+esc(j.date.slice(5).replace("-","/"))+'</td><td>'+esc(j.desc)+'<span class="sub">'+esc(j.party)+(j.memo?'　<details style="display:inline"><summary>メモ</summary>'+esc(j.memo)+'</details>':'')+'</span></td><td>'+esc(j.dr)+'</td><td>'+esc(j.cr)+'</td><td class="num">'+yen(j.amount)+'</td><td class="hide-sm">'+(j.receipt?'<button type="button" class="tag" data-rcv="'+esc(j.receipt)+'" style="border:0;cursor:pointer">写しを見る</button>':j.voucher?'<span class="tag">あり</span>':'<span class="tag alert">なし</span>')+'</td></tr>'}).join("")+'</tbody><tfoot><tr><td></td><td class="note">'+JJ.length+'件</td><td></td><td></td><td class="num"><b>'+yen(total)+'</b></td><td class="hide-sm"></td></tr></tfoot>':'<tr><td class="empty">この期間の仕訳はありません</td></tr>';
   Array.prototype.forEach.call($("monthTabs").querySelectorAll("button"),function(b){b.onclick=function(){month=b.getAttribute("data-m");render()}});
 
   // 点検
@@ -491,12 +548,14 @@ function render(){
     [!noVou.length,"証憑",noVou.length?"証憑のない支出 "+noVou.length+"件（"+noVou.map(function(j){return j.id}).join("、")+"）":"支出はすべて証憑あり"],
     [!dup.length&&!dupJ.length,"番号",(dup.length||dupJ.length)?"重なっている番号："+dup.concat(dupJ).join("、"):"重なりなし"],
     [!late.length,"期日",late.length?"期日を過ぎた案件 "+late.length+"件（"+late.map(function(d){return d.no}).join("、")+"）":"遅れなし"],
+    [!(D.receipts||[]).some(function(r){return r.status==="要確認"}),"領収書",(function(){var R=D.receipts||[],w=R.filter(function(r){return r.status==="未処理"}).length,q=R.filter(function(r){return r.status==="要確認"}).length;return q?"確かめたいことがあるもの "+q+"件"+(w?"、読み取り待ち "+w+"件":""):(w?"読み取り待ち "+w+"件（毎朝に記帳）":"すべて記帳済み")})()],
     [!ayLate().length,"予定",ayLate().length?"期日を過ぎた予定 "+ayLate().length+"件（"+ayLate().map(function(t){return t.title}).join("、")+"）":"遅れなし"]
   ];
   $("checks").innerHTML=C.map(function(c){return'<li><span class="mk '+(c[0]?"ok":"ng")+'">'+(c[0]?"✓":"!")+'</span><span><b>'+c[1]+'</b>　'+esc(c[2])+'</span></li>'}).join("");
 
   renderSite();
   renderAyumi();
+  renderReceipts();
   $("rules").innerHTML=(D.rules||[]).map(function(r){return'<li>'+esc(r)+'</li>'}).join("");
 }
 
@@ -547,6 +606,80 @@ function ayEdit(fn,msg){
 }
 $("ayAdd").onsubmit=function(e){e.preventDefault();var f=$("ayAdd"),title=f.t.value.trim();if(!title)return;
   ayEdit(function(A){A.tasks.push({id:"t"+Date.now(),title:title,due:f.d.value||"",done:false,memo:""})},"予定を足した："+title);f.reset()};
+
+
+// ── 領収書（スマホで撮って送る → てこが読み取って記帳） ──
+var RST={"未処理":"warn","記帳済":"","要確認":"alert","対象外":""},RLABEL={"未処理":"読み取り待ち","記帳済":"記帳済","要確認":"確かめたいこと","対象外":"記帳しない"};
+function renderReceipts(){
+  var R=(D.receipts||[]).slice().sort(function(a,b){return a.sentAt<b.sentAt?1:-1});
+  var w=R.filter(function(r){return r.status==="未処理"}).length;
+  $("rcNote").textContent=w?"　いま読み取り待ち "+w+"件。":"";
+  $("rcList").innerHTML=R.slice(0,30).map(function(r){var rd=r.read||{};
+    return'<li class="click" data-rc="'+esc(r.id)+'"><span class="d">'+esc(md(String(r.sentAt||"").slice(0,10)))+'</span><span class="x">'+(rd.party||rd.amount?esc(rd.party||"")+'　'+yen(rd.amount)+'円'+(rd.date?'<span class="sub">'+esc(rd.date)+'　'+esc(rd.desc||"")+(r.journalId?'　仕訳 '+esc(r.journalId):'')+'</span>':''):'（読み取り待ち）'+'<span class="sub">'+esc(r.kind||"")+'・'+esc(r.pay||"")+(r.note?'・'+esc(r.note):'')+'</span>')+'</span><span class="tag '+RST[r.status]+'">'+esc(RLABEL[r.status]||r.status)+'</span></li>'}).join("")||'<li><span class="x note">まだありません。「領収書を送る」から送ってください。</span></li>';
+  Array.prototype.forEach.call($("rcList").querySelectorAll("li[data-rc]"),function(li){li.onclick=function(){openRc(li.getAttribute("data-rc"))}});
+}
+function openRcSend(){var f=$("rcForm");f.reset();$("rcThumbs").innerHTML="";$("rcErr").textContent="";$("rcSend").disabled=false;$("rcSend").textContent="送る";$("rcDlg").showModal()}
+function rcFiles(){var f=$("rcForm"),a=[];[f.cam,f.pick].forEach(function(i){Array.prototype.forEach.call(i.files||[],function(x){a.push(x)})});return a}
+function rcPreview(){var box=$("rcThumbs");box.innerHTML="";rcFiles().forEach(function(x){
+  if(/^image\//.test(x.type)){var im=document.createElement("img");im.src=URL.createObjectURL(x);box.appendChild(im)}else{var sp=document.createElement("span");sp.textContent=x.name;box.appendChild(sp)}});
+  if(rcFiles().some(function(x){return x.type==="application/pdf"}))$("rcForm").kind.value="メール・サイトで受け取ったもの";}
+function shrink(file){
+  if(file.type==="application/pdf")return Promise.resolve({blob:file,ext:"pdf"});
+  return new Promise(function(ok){
+    var url=URL.createObjectURL(file),img=new Image();
+    img.onload=function(){var w=img.naturalWidth,h=img.naturalHeight,m=Math.max(w,h),k=m>3200?3200/m:1,c=document.createElement("canvas");
+      c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
+      c.toBlob(function(b){ok(b?{blob:b,ext:"jpg"}:{blob:file,ext:"jpg"})},"image/jpeg",0.88)};
+    img.onerror=function(){URL.revokeObjectURL(url);ok({blob:file,ext:String(file.name.split(".").pop()||"jpg").toLowerCase()})};
+    img.src=url});
+}
+function toB64(blob){return new Promise(function(ok,ng){var r=new FileReader();r.onload=function(){ok(String(r.result).split(",")[1])};r.onerror=function(){ng(new Error("ファイルを読めませんでした"))};r.readAsDataURL(blob)})}
+function putBin(path,b64,msg){
+  return fetch("https://api.github.com/repos/"+OWNER+"/"+REPO+"/contents/"+path,{method:"PUT",headers:{"Authorization":"Bearer "+getKey(),"Accept":"application/vnd.github+json"},
+    body:JSON.stringify({message:msg,content:b64,committer:{name:"tekoworksoffice",email:"info@teko-works.jp"}})})
+  .then(function(r){if(r.ok)return r.json();if(r.status===403||r.status===401)throw new Error("この鍵では保存できませんでした（"+r.status+"）。");throw new Error("送れませんでした（"+r.status+"）。通信を確かめて、もう一度お試しください。")});
+}
+function stamp(){var d=new Date(),p=function(x){return("0"+x).slice(-2)};return ymd(d).replace(/-/g,"")+"-"+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())}
+$("rcForm").cam.onchange=rcPreview;$("rcForm").pick.onchange=rcPreview;
+$("rcHead").onclick=openRcSend;$("rcAdd").onclick=openRcSend;$("rcFab").onclick=openRcSend;
+$("rcCancel").onclick=function(){$("rcDlg").close()};
+$("rcMore").onclick=function(){$("rcDone").close();openRcSend()};
+$("rcForm").onsubmit=function(e){
+  e.preventDefault();var f=$("rcForm"),err=$("rcErr"),files=rcFiles();err.textContent="";
+  if(!files.length){err.textContent="写真かPDFを選んでください。";return}
+  if(files.some(function(x){return x.size>20*1024*1024})){err.textContent="20MBを超えるファイルは送れません。";return}
+  var btn=$("rcSend");btn.disabled=true;
+  var st=stamp(),d=new Date(),dir="receipts/"+d.getFullYear()+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/",paths=[],p=Promise.resolve();
+  files.forEach(function(x,i){p=p.then(function(){btn.textContent="送っています（"+(i+1)+"／"+files.length+"）";return shrink(x)}).then(function(o){var path=dir+st+"-"+(i+1)+"."+o.ext;paths.push(path);return toB64(o.blob).then(function(b){return putBin(path,b,"領収書の写し："+path+"（画面から）")})})});
+  var paper=f.kind.value.indexOf("紙")===0,rec={id:"r-"+st,files:[],kind:paper?"紙":"電子",pay:f.pay.value,note:f.note.value.trim(),sentAt:nowStr(),status:"未処理",read:null,journalId:"",ask:"",reply:"",original:paper?"封筒で保管":"データで保存"};
+  p.then(function(){rec.files=paths;var list=(D.receipts||[]).concat([rec]);return putFile("receipts",list,"領収書を受け取った："+rec.id+"（"+paths.length+"枚・画面から）").then(function(){D.receipts=list})})
+   .then(function(){$("rcDlg").close();
+     $("rcDoneMsg").innerHTML=(paper?"<b>紙の原本は捨てずに、"+(d.getFullYear())+"年"+(d.getMonth()+1)+"月の封筒に入れてください。</b><br>":"<b>PDF・画面の写しは、このまま保存されます。</b><br>")+"明日の朝までに読み取って仕訳に入れます。わからない点があれば「対応が要ること」でおたずねします。";
+     $("rcDone").showModal();render()})
+   .catch(function(x){err.textContent=x.message+(paths.length?"（途中まで送った写しは保存されています。もう一度送っても構いません）":"")})
+   .then(function(){btn.disabled=false;btn.textContent="送る"});
+};
+var rcCur=null,rcUrls=[];
+function rcBlob(path){return fetch("https://api.github.com/repos/"+OWNER+"/"+REPO+"/contents/"+path,{headers:{"Authorization":"Bearer "+getKey(),"Accept":"application/vnd.github.raw"},cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("写しを開けませんでした（"+r.status+"）");return r.blob()})}
+function openRc(id){
+  var r=(D.receipts||[]).filter(function(x){return x.id===id})[0];if(!r)return;rcCur=r;
+  rcUrls.forEach(function(u){URL.revokeObjectURL(u)});rcUrls=[];
+  var rd=r.read||{};
+  $("rcViewTitle").textContent=rd.party?rd.party+"　"+yen(rd.amount)+"円":"領収書";
+  $("rcViewMeta").innerHTML='送った日時 '+esc(r.sentAt)+'　'+esc(r.kind)+'・'+esc(r.pay)+(r.note?'・'+esc(r.note):'')+'<br>状態 <span class="tag '+RST[r.status]+'">'+esc(RLABEL[r.status]||r.status)+'</span>'+(rd.date?'　'+esc(rd.date)+'　'+esc(rd.desc||"")+(rd.account?'（'+esc(rd.account)+'）':''):'')+(r.journalId?'　仕訳 '+esc(r.journalId):'')+(r.kind==="紙"?'<br>原本：'+esc(r.original||"封筒で保管"):'');
+  var ask=r.status==="要確認";$("rcViewAsk").hidden=!ask;$("rcViewAsk").textContent=ask?"てこから："+(r.ask||"内容を確かめさせてください。"):"";
+  $("rcReplyBox").hidden=!ask;$("rcReply").hidden=!ask;$("rcViewForm").reply.value=r.reply||"";
+  $("rcSkip").hidden=(r.status==="記帳済"||r.status==="対象外");$("rcViewErr").textContent="";
+  var box=$("rcViewImgs");box.innerHTML='<p class="note">写しを読み込んでいます…</p>';$("rcView").showModal();
+  Promise.all((r.files||[]).map(function(path){return rcBlob(path).then(function(b){var u=URL.createObjectURL(b);rcUrls.push(u);return/\.pdf$/i.test(path)?'<p><a href="'+u+'" target="_blank" rel="noopener">PDFを開く（'+esc(path.split("/").pop())+'）</a></p>':'<a href="'+u+'" target="_blank" rel="noopener"><img alt="領収書の写し" src="'+u+'"></a>'})}))
+   .then(function(a){box.innerHTML=a.join("")||'<p class="note">写しがありません。</p>'}).catch(function(x){box.innerHTML='<p class="note">'+esc(x.message)+'</p>'});
+}
+function rcSave(fn,msg){var list=JSON.parse(JSON.stringify(D.receipts||[]));list.forEach(function(x){if(x.id===rcCur.id)fn(x)});
+  return putFile("receipts",list,msg+"（画面から）").then(function(){D.receipts=list;$("rcView").close();render()}).catch(function(x){$("rcViewErr").textContent=x.message})}
+$("rcViewClose").onclick=function(){$("rcView").close()};
+$("rcReply").onclick=function(){var t=$("rcViewForm").reply.value.trim();if(!t){$("rcViewErr").textContent="答えを書いてください。";return}rcSave(function(x){x.reply=t;x.status="未処理"},"領収書への答え："+rcCur.id)};
+$("rcSkip").onclick=function(){if(!window.confirm("この写しは記帳しないことにしますか（写しは残ります）。"))return;rcSave(function(x){x.status="対象外";x.memo=(x.memo?x.memo+"／":"")+"画面から「記帳しない」"},"領収書を記帳しない："+rcCur.id)};
+$("journal").addEventListener("click",function(e){var b=e.target.closest&&e.target.closest("[data-rcv]");if(b)openRc(b.getAttribute("data-rcv"))});
 
 // ── サイト（お知らせ・読みもの） ──
 var YST={"下書き":"","確認待ち":"warn","確認済":"","要修正":"alert","公開済":""};
