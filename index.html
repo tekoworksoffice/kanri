@@ -109,6 +109,31 @@ dialog.dlg::backdrop{background:rgba(31,29,26,.45)}
 .list{list-style:none;margin:0;padding:0}.list li{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .list li .d{color:var(--ink2);white-space:nowrap;font-size:12px}.list li .x{flex:1}.list li button{font-size:12px;padding:3px 10px;white-space:nowrap}.list li a{font-size:12px;white-space:nowrap}
 .list .sub{display:block;font-size:11px;color:var(--mute)}.list li.click{cursor:pointer}.list li.click:hover{background:var(--brass-soft)}
+.ay-road{position:relative;height:64px;margin:14px 8px 6px}
+.ay-line{position:absolute;left:0;right:0;top:28px;height:4px;background:var(--brass-soft);border-radius:2px}
+.ay-done{position:absolute;left:0;top:28px;height:4px;background:var(--brass);border-radius:2px}
+.ay-dot{position:absolute;top:22px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--card);border:2px solid var(--brass)}
+.ay-dot.done{background:var(--brass)}.ay-dot.out{border-color:var(--mute);border-style:dashed}
+.ay-now{position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;background:var(--ink)}
+.ay-now span{position:absolute;top:-2px;left:6px;font-size:11px;font-weight:700;white-space:nowrap}
+.ay-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);gap:10px}
+.ay-ends b{font-family:var(--mincho)}
+.ay-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0 6px}
+.ay-num{border-top:1px solid var(--line);padding-top:8px}.ay-num .l{font-size:12px;color:var(--ink2)}
+.ay-num .v{font-family:var(--mincho);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}.ay-num .v small{font-size:12px}
+.ay-num .s{font-size:11px;color:var(--mute)}
+.ay-bar{height:6px;background:var(--brass-soft);border-radius:3px;overflow:hidden;margin-top:4px}.ay-bar i{display:block;height:100%;background:var(--brass)}
+.ay-cols{display:grid;grid-template-columns:2fr 3fr;gap:18px;margin-top:14px}
+.ay-cols h3{font-family:var(--mincho);font-size:15px;margin:0 0 6px}
+.ay-list li{align-items:center}.ay-list li .d{min-width:5.5em}
+.ay-list li.done .x{color:var(--mute);text-decoration:line-through}
+.ay-list li input[type=checkbox]{width:16px;height:16px;accent-color:var(--brass)}
+.ay-list li input[type=date]{font-family:var(--gothic);font-size:12px;border:1px solid var(--line);border-radius:3px;padding:2px 4px;width:9.8em}
+.ay-list li .del{border:0;background:none;color:var(--mute);font-size:14px;padding:0 4px}
+.ay-list li.late .d,.ay-list li.late input[type=date]{color:var(--red);font-weight:700}
+.ay-add{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.ay-add input{font-family:var(--gothic);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:3px}
+.ay-add input[name=t]{flex:1;min-width:12em}
+@media (max-width:760px){.ay-nums{grid-template-columns:1fr 1fr}.ay-cols{grid-template-columns:1fr}}
 #loading{text-align:center;color:var(--mute);margin:120px 0;font-family:var(--mincho)}
 @media (max-width:760px){
   .kpis{grid-template-columns:repeat(2,1fr)}
@@ -141,6 +166,22 @@ dialog.dlg::backdrop{background:rgba(31,29,26,.45)}
   </header>
 
   <section id="alerts" class="alerts" hidden></section>
+
+  <section class="card" id="aySec">
+    <div class="cardhead"><h2>歩みと予定</h2><span class="note" id="ayNote"></span></div>
+    <div class="ay-road" id="ayRoad"></div>
+    <div class="ay-ends" id="ayEnds"></div>
+    <div class="ay-nums" id="ayNums"></div>
+    <div class="ay-cols">
+      <div><h3>節目</h3><ul class="list ay-list" id="ayMiles"></ul></div>
+      <div><h3>これからの予定</h3>
+        <div class="tabs" id="ayTabs" style="margin-bottom:6px"></div>
+        <ul class="list ay-list" id="ayTasks"></ul>
+        <form class="ay-add" id="ayAdd"><input name="t" placeholder="予定を足す（例：安全のしおりの下書き）" required><input name="d" type="date"><button class="on">足す</button></form>
+        <div class="err" id="ayErr" style="color:var(--red);font-size:12px"></div>
+      </div>
+    </div>
+  </section>
 
   <section>
     <div class="kpis" id="kpis"></div>
@@ -315,8 +356,8 @@ var NEWS=null,NEWS_SHA=null;
 function loadNews(){return ghGet(SITE,"assets/news.json").then(function(f){NEWS=JSON.parse(f.text);NEWS_SHA=f.sha}).catch(function(){NEWS=null})}
 function load(key){
   var names=["journal","deals","accounts","rules","state","yomimono"];
-  return Promise.all(names.map(function(n){return fetchFile(n,key)})).then(function(a){
-    var o={};names.forEach(function(n,i){o[n]=a[i]});return o;
+  return Promise.all(names.map(function(n){return fetchFile(n,key)}).concat([fetchFile("ayumi",key).catch(function(){return null})])).then(function(a){
+    var o={};names.forEach(function(n,i){o[n]=a[i]});o.ayumi=a[names.length];return o;
   });
 }
 window.__tekoLoad=load; // 検証用に差し替えできるように
@@ -410,15 +451,17 @@ function render(){
   var A=[];deals.forEach(function(d){var n=nextDue(d);if(n.level)A.push({d:d,n:n})});
   A.sort(function(a,b){return(a.n.level===b.n.level?0:a.n.level==="red"?-1:1)||(a.n.date<b.n.date?-1:1)});
   var YD=(D.yomimono||[]).filter(function(y){return y.status==="note下書き"||y.status==="原稿のみ"||(y.author==="seki"&&(y.status==="確認済"||y.status==="要修正"))});
+  var TD=ayLate();
   var al=$("alerts");
-  if(A.length||YD.length){
+  if(A.length||YD.length||TD.length){
     al.className="alerts";al.hidden=false;
-    al.innerHTML='<h2>対応が要ること（'+(A.length+YD.length)+'件）</h2><ul>'+YD.map(function(y){
+    al.innerHTML='<h2>対応が要ること（'+(A.length+YD.length+TD.length)+'件）</h2><ul>'+TD.map(function(t){return'<li><span class="tag alert">予定</span>期日を過ぎています：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）<button data-ayjump="1">予定を見る</button></li>'}).join("")+YD.map(function(y){
       if(y.status==="note下書き")return'<li><span class="tag warn">読みもの</span>下書きができました：<b>'+esc(y.title)+'</b>'+(y.publishBy?'（投稿予定日 '+esc(md(y.publishBy))+'）':'')+'<button class="on" data-yopen="'+esc(y.id)+'">確認・投稿する</button></li>';
       if(y.status==="要修正")return'<li><span class="tag alert">読みもの</span>確認の結果、直したほうがよい点があります：<b>'+esc(y.title)+'</b><button data-yedit="'+esc(y.id)+'">開く</button></li>';
       return'<li><span class="tag warn">読みもの</span>'+(y.status==="確認済"?"確認が済みました":"原稿ができました")+'：<b>'+esc(y.title)+'</b>'+(y.publishBy?'（投稿予定日 '+esc(md(y.publishBy))+'）':'')+'<button class="on" data-ytonote="'+esc(y.id)+'">note に写す</button></li>'}).join("")+A.map(function(x){
       var msg=x.n.level==="red"?x.n.what+"の期日を過ぎています":x.n.what+"の期日が近づいています";
       return'<li><span class="tag '+(x.n.level==="red"?"alert":"warn")+'">'+(x.n.level==="red"?"遅れ":"もうすぐ")+'</span><b>'+esc(x.d.no)+'</b>'+esc(x.d.client)+'　'+esc(msg)+'（'+esc(x.n.label)+'）<button data-id="'+esc(x.d.id)+'">開く</button></li>'}).join("")+'</ul>';
+    Array.prototype.forEach.call(al.querySelectorAll("button[data-ayjump]"),function(b){b.onclick=function(){$("aySec").scrollIntoView({behavior:"smooth"})}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-id]"),function(b){b.onclick=function(){openDeal(b.getAttribute("data-id"))}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-yopen]"),function(b){b.onclick=function(){var y=D.yomimono.filter(function(x){return x.id===b.getAttribute("data-yopen")})[0];window.open(yomiOpen(y),"_blank","noopener")}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-ytonote]"),function(b){b.onclick=function(){openToNote(D.yomimono.filter(function(x){return x.id===b.getAttribute("data-ytonote")})[0])}});
@@ -447,13 +490,63 @@ function render(){
     [!badAcc.length,"科目",badAcc.length?"一覧にない科目 "+badAcc.length+"件（"+badAcc.map(function(j){return j.id}).join("、")+"）":"すべて一覧の科目"],
     [!noVou.length,"証憑",noVou.length?"証憑のない支出 "+noVou.length+"件（"+noVou.map(function(j){return j.id}).join("、")+"）":"支出はすべて証憑あり"],
     [!dup.length&&!dupJ.length,"番号",(dup.length||dupJ.length)?"重なっている番号："+dup.concat(dupJ).join("、"):"重なりなし"],
-    [!late.length,"期日",late.length?"期日を過ぎた案件 "+late.length+"件（"+late.map(function(d){return d.no}).join("、")+"）":"遅れなし"]
+    [!late.length,"期日",late.length?"期日を過ぎた案件 "+late.length+"件（"+late.map(function(d){return d.no}).join("、")+"）":"遅れなし"],
+    [!ayLate().length,"予定",ayLate().length?"期日を過ぎた予定 "+ayLate().length+"件（"+ayLate().map(function(t){return t.title}).join("、")+"）":"遅れなし"]
   ];
   $("checks").innerHTML=C.map(function(c){return'<li><span class="mk '+(c[0]?"ok":"ng")+'">'+(c[0]?"✓":"!")+'</span><span><b>'+c[1]+'</b>　'+esc(c[2])+'</span></li>'}).join("");
 
   renderSite();
+  renderAyumi();
   $("rules").innerHTML=(D.rules||[]).map(function(r){return'<li>'+esc(r)+'</li>'}).join("");
 }
+
+// ── 歩みと予定 ──
+var ayTab="near";
+function ayLate(){var t=today();return((D.ayumi&&D.ayumi.tasks)||[]).filter(function(x){return!x.done&&x.due&&x.due<t})}
+function days(a,b){return Math.round((new Date(b+"T00:00:00")-new Date(a+"T00:00:00"))/864e5)}
+function ymj(s){return s?(+s.slice(0,4))+"年"+(+s.slice(5,7))+"月"+(+s.slice(8,10))+"日":""}
+function renderAyumi(){
+  var A=D.ayumi,sec=$("aySec");
+  if(!A){sec.hidden=true;return}sec.hidden=false;
+  var g=A.goal||{},t=today(),tot=Math.max(1,days(g.start,g.end)),pos=function(d){return Math.min(100,Math.max(0,days(g.start,d)/tot*100))};
+  var nowP=pos(t);
+  $("ayRoad").innerHTML='<div class="ay-line"></div><div class="ay-done" style="width:'+nowP+'%"></div>'+
+    (A.miles||[]).map(function(m){return'<div class="ay-dot'+(m.done?" done":"")+(m.outside?" out":"")+'" style="left:'+pos(m.date)+'%" title="'+esc((m.when||ymj(m.date))+" "+m.title)+'"></div>'}).join("")+
+    '<div class="ay-now" style="left:'+nowP+'%"><span>いま '+md(t)+'</span></div>';
+  var left=days(t,g.end),y=Math.floor(left/365),mo=Math.floor((left%365)/30.4);
+  $("ayEnds").innerHTML='<span><b>'+esc(ymj(g.start))+'</b><br>'+esc(g.from||"")+'</span><span style="text-align:right"><b>'+esc((g.end||"").slice(0,4)+"年"+(+(g.end||"0000-00").slice(5,7))+"月")+'</b><br>'+esc(g.to||"")+'</span>';
+  $("ayNote").textContent="始めてから "+days(g.start,t)+"日／目ざす日まで およそ"+(y?y+"年":"")+(mo?mo+"か月":"");
+  // 数字で見る位置（帳簿と案件から）
+  var yr=t.slice(0,4),sales=0;(D.journal||[]).forEach(function(j){if(String(j.date).slice(0,4)!==yr)return;if(kindOf(j.cr)==="収入")sales+=+j.amount||0;if(kindOf(j.dr)==="収入")sales-=+j.amount||0});
+  var dl=(D.deals||[]).filter(function(d){return(d.delivered||"").slice(0,4)===yr||(["納品済","請求済","入金済"].indexOf(d.status)>=0&&(d.invoiceDate||d.delivered||"").slice(0,4)===yr)}).length;
+  var tg=(g.targets||[]).filter(function(x){return String(x.year)===yr&&x.sales})[0]||(g.targets||[]).filter(function(x){return x.sales})[0];
+  var openT=((A.tasks)||[]).filter(function(x){return!x.done}),doneT=((A.tasks)||[]).filter(function(x){return x.done});
+  $("ayNums").innerHTML=
+    '<div class="ay-num"><div class="l">'+yr+'年の売上</div><div class="v">'+yen(sales)+'<small>円</small></div>'+(tg?'<div class="ay-bar"><i style="width:'+Math.min(100,sales/tg.sales*100)+'%"></i></div><div class="s">'+tg.year+'年の目標 '+yen(tg.sales)+'円（'+esc(tg.note||"")+'）</div>':'')+'</div>'+
+    '<div class="ay-num"><div class="l">'+yr+'年に納めた仕事</div><div class="v">'+dl+'<small>件</small></div><div class="s">案件の納品日・状態から</div></div>'+
+    '<div class="ay-num"><div class="l">予定</div><div class="v">'+doneT.length+'<small>／'+(doneT.length+openT.length)+' 済み</small></div><div class="s">'+(ayLate().length?'<span style="color:var(--red)">期日を過ぎたもの '+ayLate().length+'件</span>':'期日を過ぎたものなし')+'</div></div>';
+  // 節目
+  var ms=(A.miles||[]).slice().sort(function(a,b){return a.date<b.date?-1:1});
+  $("ayMiles").innerHTML=ms.map(function(m){return'<li class="'+(m.done?"done":"")+'"><input type="checkbox" data-mile="'+esc(m.id)+'"'+(m.done?" checked":"")+' title="済んだら印"><span class="d">'+esc(m.when||ymj(m.date))+'</span><span class="x">'+esc(m.title)+(m.outside?'<span class="sub">外の出来事</span>':'')+'</span></li>'}).join("");
+  // 予定
+  var lim=addDays(t,60),all=(A.tasks||[]);
+  var groups={near:all.filter(function(x){return!x.done&&(!x.due?false:x.due<=lim)}),later:all.filter(function(x){return!x.done&&(!x.due||x.due>lim)}),done:all.filter(function(x){return x.done})};
+  var names={near:"直近60日",later:"その先",done:"済ませたもの"};
+  $("ayTabs").innerHTML=["near","later","done"].map(function(k){return'<button data-tab="'+k+'" class="'+(ayTab===k?"on":"")+'">'+names[k]+'（'+groups[k].length+'）</button>'}).join("");
+  var L=groups[ayTab].slice().sort(function(a,b){return(a.due||"9999")<(b.due||"9999")?-1:1});
+  $("ayTasks").innerHTML=L.length?L.map(function(x){var late=!x.done&&x.due&&x.due<t;return'<li class="'+(x.done?"done":"")+(late?" late":"")+'"><input type="checkbox" data-task="'+esc(x.id)+'"'+(x.done?" checked":"")+' title="済ませたら印"><input type="date" value="'+esc(x.due||"")+'" data-due="'+esc(x.id)+'" title="期日を変える"><span class="x">'+esc(x.title)+(x.memo?'<span class="sub">'+esc(x.memo)+'</span>':'')+'</span><button type="button" class="del" data-del="'+esc(x.id)+'" title="消す">×</button></li>'}).join(""):'<li class="note">ありません</li>';
+  Array.prototype.forEach.call($("ayTabs").querySelectorAll("button"),function(b){b.onclick=function(){ayTab=b.getAttribute("data-tab");renderAyumi()}});
+  Array.prototype.forEach.call(document.querySelectorAll("#aySec [data-task]"),function(c){c.onchange=function(){ayEdit(function(A){A.tasks.forEach(function(x){if(x.id===c.getAttribute("data-task")){x.done=c.checked;if(c.checked)x.doneAt=today();else delete x.doneAt}})},"予定："+(c.checked?"済ませた":"戻した"))}});
+  Array.prototype.forEach.call(document.querySelectorAll("#aySec [data-mile]"),function(c){c.onchange=function(){ayEdit(function(A){A.miles.forEach(function(x){if(x.id===c.getAttribute("data-mile"))x.done=c.checked})},"節目："+(c.checked?"済んだ":"戻した"))}});
+  Array.prototype.forEach.call(document.querySelectorAll("#aySec [data-due]"),function(c){c.onchange=function(){ayEdit(function(A){A.tasks.forEach(function(x){if(x.id===c.getAttribute("data-due"))x.due=c.value})},"予定：期日を変えた")}});
+  Array.prototype.forEach.call(document.querySelectorAll("#aySec [data-del]"),function(b){b.onclick=function(){var x=A.tasks.filter(function(z){return z.id===b.getAttribute("data-del")})[0];if(!window.confirm("「"+x.title+"」を消しますか。"))return;ayEdit(function(A){A.tasks=A.tasks.filter(function(z){return z.id!==x.id})},"予定を消した："+x.title)}});
+}
+function ayEdit(fn,msg){
+  var A=JSON.parse(JSON.stringify(D.ayumi));fn(A);$("ayErr").textContent="";
+  putFile("ayumi",A,msg+"（画面から）").then(function(){D.ayumi=A;init()}).catch(function(x){$("ayErr").textContent=x.message;renderAyumi()});
+}
+$("ayAdd").onsubmit=function(e){e.preventDefault();var f=$("ayAdd"),title=f.t.value.trim();if(!title)return;
+  ayEdit(function(A){A.tasks.push({id:"t"+Date.now(),title:title,due:f.d.value||"",done:false,memo:""})},"予定を足した："+title);f.reset()};
 
 // ── サイト（お知らせ・読みもの） ──
 var YST={"下書き":"","確認待ち":"warn","確認済":"","要修正":"alert","公開済":""};
