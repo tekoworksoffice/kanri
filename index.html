@@ -218,6 +218,9 @@ dialog.dlg::backdrop{background:rgba(31,29,26,.45)}
     <div class="card">
       <h2>案件の進み具合</h2>
       <div class="pipe" id="pipe"></div>
+      <h2 style="margin-top:22px">月ごとの案件</h2>
+      <p class="note" style="margin:4px 0 6px">相談は受付日、見積は見積を出した日、受注は受注日、入金は入金日の月で数えます（見送りは除く）。</p>
+      <div class="scroll"><table id="dealMonths"></table></div>
       <h2 style="margin-top:22px">経費の内訳</h2>
       <div class="pipe" id="breakdown"></div>
     </div>
@@ -307,6 +310,7 @@ dialog.dlg::backdrop{background:rgba(31,29,26,.45)}
       <div><label>金額（円）<input name="amount" type="number" min="0" step="1"></label></div>
       <div><label>見積番号<input name="quoteNo" placeholder="T-2027-001"></label></div>
       <div><label>見積を出した日<input name="quoteDate" type="date"></label></div>
+      <div><label>受注日<input name="orderDate" type="date"></label></div>
       <div><label>納期<input name="due" type="date"></label></div>
       <div><label>納品日<input name="delivered" type="date"></label></div>
       <div><label>請求番号<input name="invoiceNo" placeholder="S-2027-001"></label></div>
@@ -453,6 +457,7 @@ function init(){
   $("updatedAt").textContent=(D.state&&D.state.updatedAt)||"—";
   var ys={};ys[new Date().getFullYear()]=1;
   (D.journal||[]).forEach(function(j){ys[j.date.slice(0,4)]=1});
+  (D.deals||[]).forEach(function(d){["received","orderDate"].forEach(function(k){if(d[k])ys[String(d[k]).slice(0,4)]=1})});
   var list=Object.keys(ys).sort().reverse();
   if(!year)year=list[0];
   $("yearSel").innerHTML=list.map(function(y){return'<option'+(y==year?" selected":"")+'>'+y+'</option>'}).join("");
@@ -497,6 +502,23 @@ function render(){
   var cnt={};STATUSES.forEach(function(s){cnt[s]=0});deals.forEach(function(d){cnt[d.status]=(cnt[d.status]||0)+1});
   var cmax=1;STATUSES.forEach(function(s){cmax=Math.max(cmax,cnt[s])});
   $("pipe").innerHTML=STATUSES.map(function(s){return'<div class="prow"><span>'+s+'</span><div class="ptrack"><div class="pfill" style="width:'+(cnt[s]/cmax*100)+'%"></div></div><span class="n">'+cnt[s]+'件</span></div>'}).join("");
+  // 月ごとの案件（相談・見積・受注・入金の件数と、受注・入金の額）
+  var MD=[];for(var mm=1;mm<=12;mm++)MD.push({c:0,q:0,o:0,oa:0,p:0,pa:0});
+  var inY=function(x){return x&&String(x).slice(0,4)==year?+String(x).slice(5,7)-1:-1};
+  var noOrd=0;
+  deals.forEach(function(d){
+    if(d.status==="見送り")return;
+    var i=inY(d.received);if(i>=0)MD[i].c++;
+    i=inY(d.quoteDate);if(i>=0)MD[i].q++;
+    i=inY(d.orderDate);if(i>=0){MD[i].o++;MD[i].oa+=+d.amount||0}
+    i=inY(d.paidDate);if(i>=0){MD[i].p++;MD[i].pa+=+d.paidAmount||0}
+    if(!d.orderDate&&["受注","制作中","納品済","請求済","入金済"].indexOf(d.status)>=0)noOrd++;
+  });
+  var tot={c:0,q:0,o:0,oa:0,p:0,pa:0};MD.forEach(function(x){for(var k in tot)tot[k]+=x[k]});
+  var cell=function(n,a){return'<td class="num">'+(n?n+"件"+(a!=null?'<span class="sub">'+yen(a)+"円</span>":""):"—")+'</td>'};
+  $("dealMonths").innerHTML=(tot.c||tot.q||tot.o||tot.p)?'<thead><tr><th>月</th><th class="num">相談</th><th class="num">見積</th><th class="num">受注</th><th class="num">入金</th></tr></thead><tbody>'+MD.map(function(x,i){
+    if(!(x.c||x.q||x.o||x.p))return"";
+    return'<tr><td class="date">'+(i+1)+'月</td>'+cell(x.c)+cell(x.q)+cell(x.o,x.oa)+cell(x.p,x.pa)+'</tr>'}).join("")+'</tbody><tfoot><tr><td class="note">'+year+'年</td>'+cell(tot.c)+cell(tot.q)+cell(tot.o,tot.oa)+cell(tot.p,tot.pa)+'</tr></tfoot>'+(noOrd?'<caption class="note" style="caption-side:bottom;text-align:left;padding-top:6px">受注日のない案件が '+noOrd+'件あります。受注の数に入っていません。</caption>':''):'<tr><td class="empty">'+year+'年の案件はまだありません</td></tr>';
   var t=today();
   $("deals").innerHTML=deals.length?'<thead><tr><th>番号</th><th>お客さま・内容</th><th>状態</th><th class="num">金額</th><th>期日</th></tr></thead><tbody>'+deals.map(function(d){
     var n=nextDue(d);
@@ -801,7 +823,7 @@ $("yomiAsk").onclick=function(){var f=$("yomiForm");if(!f.title.value.trim()||!f
   saveYomi("確認待ち","読みものの確認を頼む").then(function(){$("yomiDlg").close();init();window.alert("確認を頼みました。てこが確かめて、昼か夜のうちに結果をここに書きます。")}).catch(function(x){$("yomiErr").textContent=x.message})};
 
 // ── 案件の編集 ──
-var FIELDS=["no","status","client","title","received","replied","amount","quoteNo","quoteDate","due","delivered","invoiceNo","invoiceDate","payBy","paidDate","paidAmount","memo"];
+var FIELDS=["no","status","client","title","received","replied","amount","quoteNo","quoteDate","orderDate","due","delivered","invoiceNo","invoiceDate","payBy","paidDate","paidAmount","memo"];
 var NUMS={amount:1,paidAmount:1};
 $("dealForm").status.innerHTML=STATUSES.map(function(s){return"<option>"+s+"</option>"}).join("");
 function nextNo(prefix,field){var y=today().slice(0,4),mx=0;(D.deals||[]).forEach(function(d){var m=String(d[field]||"").match(new RegExp("^"+prefix+"-"+y+"-(\\d+)$"));if(m)mx=Math.max(mx,+m[1])});return prefix+"-"+y+"-"+("00"+(mx+1)).slice(-3)}
@@ -817,7 +839,7 @@ function hint(){
   var f=$("dealForm"),s=f.status.value,h="";
   if(s==="相談")h="お返事したら「お返事した日」を入れると、遅れの知らせが消えます。";
   else if(s==="見積済")h="見積を出した日から30日たつと、その後の確認を知らせます。";
-  else if(s==="受注"||s==="制作中")h="納期を入れると、7日前から知らせます。";
+  else if(s==="受注"||s==="制作中")h="受注日は、月ごとの受注の件数に数えます。空のまま保存すると、今日の日付を入れます。納期を入れると、7日前から知らせます。";
   else if(s==="請求済")h="金額・請求日を入れて保存すると、売上の仕訳（売掛金／売上高）を自動で入れます。入金期限が空なら、請求日の翌月末を入れます。";
   else if(s==="入金済")h="入金日・入金額を入れて保存すると、入金の仕訳（普通預金／売掛金）を自動で入れます。差があれば振込手数料（支払手数料）として入れます。";
   $("dealHint").textContent=h;
@@ -850,6 +872,10 @@ $("dealForm").onsubmit=function(e){
   var deals=(D.deals||[]).slice(),journal=(D.journal||[]).slice(),idx=-1,old={};
   if(editing){deals.forEach(function(d,i){if(d.id===editing)idx=i});old=deals[idx];v=Object.assign({},old,v);FIELDS.forEach(function(k){if(f[k].value.trim()==="")delete v[k]});v.id=old.id;if(old.mailId)v.mailId=old.mailId;if(old.referrer)v.referrer=old.referrer}
   else{v.id="manual-"+Date.now();v.referrer=v.referrer||"直接";}
+  // 受注日：相談・見積済から受注より先の段へ進めた時、空なら今日を入れる（前からの案件には入れない）
+  var ORD=["受注","制作中","納品済","請求済","入金済"];
+  if(!v.orderDate&&ORD.indexOf(v.status)>=0&&(!editing||ORD.indexOf(old.status)<0))v.orderDate=today();
+  if(v.orderDate&&v.received&&v.orderDate<v.received){err.textContent="受注日が受付日より前になっています。確かめてください。";return}
   var jn=[];
   if(v.status==="請求済"||v.status==="入金済"){
     if(!v.amount){err.textContent="請求の金額を入れてください。";return}
