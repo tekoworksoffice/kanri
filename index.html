@@ -532,12 +532,12 @@ function render(){
   var A=[];deals.forEach(function(d){var n=nextDue(d);if(n.level)A.push({d:d,n:n})});
   A.sort(function(a,b){return(a.n.level===b.n.level?0:a.n.level==="red"?-1:1)||(a.n.date<b.n.date?-1:1)});
   var YD=(D.yomimono||[]).filter(function(y){if(y.posted)return false;return y.status==="note下書き"||y.status==="原稿のみ"||(y.author==="seki"&&(y.status==="確認済"||y.status==="要修正"))});
-  var TD=ayLate();
+  var TD=ayLate(),TS=aySoon();
   var RQ=(D.receipts||[]).filter(function(r){return r.status==="要確認"});
   var al=$("alerts");
-  if(A.length||YD.length||TD.length||RQ.length){
+  if(A.length||YD.length||TD.length||TS.length||RQ.length){
     al.className="alerts";al.hidden=false;
-    al.innerHTML='<h2>対応が要ること（'+(A.length+YD.length+TD.length+RQ.length)+'件）</h2><ul>'+RQ.map(function(r){return'<li><span class="tag alert">領収書</span>確かめたいことがあります：<b>'+esc(r.ask||"内容の確認")+'</b><button data-rcopen="'+esc(r.id)+'">開く</button></li>'}).join("")+TD.map(function(t){return'<li><span class="tag alert">予定</span>期日を過ぎています：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+YD.map(function(y){
+    al.innerHTML='<h2>対応が要ること（'+(A.length+YD.length+TD.length+TS.length+RQ.length)+'件）</h2><ul>'+RQ.map(function(r){return'<li><span class="tag alert">領収書</span>確かめたいことがあります：<b>'+esc(r.ask||"内容の確認")+'</b><button data-rcopen="'+esc(r.id)+'">開く</button></li>'}).join("")+TD.map(function(t){return'<li><span class="tag alert">予定</span>期日を過ぎています：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+TS.map(function(t){var n=days(today(),t.due);return'<li><span class="tag warn">予定</span>'+(n===0?'今日が期日です':'期日まであと'+n+'日')+'：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+YD.map(function(y){
       if(y.status==="note下書き")return'<li><span class="tag warn">読みもの</span>下書きができました：<b>'+esc(y.title)+'</b>'+(y.publishBy?'（投稿予定日 '+esc(md(y.publishBy))+'）':'')+'<button class="on" data-yopen="'+esc(y.id)+'">確認・投稿する</button><button data-yposted="'+esc(y.id)+'">投稿した</button></li>';
       if(y.status==="要修正")return'<li><span class="tag alert">読みもの</span>確認の結果、直したほうがよい点があります：<b>'+esc(y.title)+'</b><button data-yedit="'+esc(y.id)+'">開く</button></li>';
       return'<li><span class="tag warn">読みもの</span>'+(y.status==="確認済"?"確認が済みました":"原稿ができました")+'：<b>'+esc(y.title)+'</b>'+(y.publishBy?'（投稿予定日 '+esc(md(y.publishBy))+'）':'')+'<button class="on" data-ytonote="'+esc(y.id)+'">note に写す</button><button data-yposted="'+esc(y.id)+'">投稿した</button></li>'}).join("")+A.map(function(x){
@@ -596,6 +596,8 @@ function render(){
 var ayTab="near";
 function chatLink(k){var c=k&&D.ayumi&&D.ayumi.chats&&D.ayumi.chats[k];if(!c)return"";return c.url?'<a class="chatlink" href="'+esc(c.url)+'" target="_blank" rel="noopener">'+esc(c.name)+' を開く</a>':'<span class="chatlink" style="color:var(--mute)">'+esc(c.name)+'</span>'}
 function ayLate(){var t=today();return((D.ayumi&&D.ayumi.tasks)||[]).filter(function(x){return!x.done&&x.due&&x.due<t})}
+// 関さんがする予定（題に「（関さん）」、または who が "seki"）で、期日まで7日以内のもの
+function aySoon(){var t=today(),lim=addDays(t,7);return((D.ayumi&&D.ayumi.tasks)||[]).filter(function(x){return!x.done&&x.due&&x.due>=t&&x.due<=lim&&(x.who==="seki"||/（関さん）/.test(x.title||""))}).sort(function(a,b){return a.due<b.due?-1:1})}
 function days(a,b){return Math.round((new Date(b+"T00:00:00")-new Date(a+"T00:00:00"))/864e5)}
 function ymj(s){return s?(+s.slice(0,4))+"年"+(+s.slice(5,7))+"月"+(+s.slice(8,10))+"日":""}
 function renderAyumi(){
