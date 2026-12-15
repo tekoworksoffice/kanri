@@ -417,7 +417,10 @@ function loadNews(){return ghGet(SITE,"assets/news.json").then(function(f){NEWS=
 function load(key){
   var names=["journal","deals","accounts","rules","state","yomimono"];
   return Promise.all(names.map(function(n){return fetchFile(n,key)}).concat([fetchFile("ayumi",key).catch(function(){return null}),fetchFile("receipts",key).catch(function(){return[]})])).then(function(a){
-    var o={};names.forEach(function(n,i){o[n]=a[i]});o.ayumi=a[names.length];o.receipts=a[names.length+1]||[];return o;
+    var o={};names.forEach(function(n,i){o[n]=a[i]});o.ayumi=a[names.length];o.receipts=a[names.length+1]||[];
+    // 最終更新は、台帳のデータが最後に書き込まれた時刻（画面・毎朝の見回り・Claude のどれからでも）。読めなければ state.json の値
+    return fetch("https://api.github.com/repos/"+OWNER+"/"+REPO+"/commits?per_page=1&t="+Date.now(),{headers:{"Authorization":"Bearer "+key,"Accept":"application/vnd.github+json"},cache:"no-store"})
+      .then(function(r){return r.ok?r.json():null}).then(function(c){var d=c&&c[0]&&c[0].commit&&c[0].commit.committer&&c[0].commit.committer.date;if(d)o.lastCommit=ymdhm(new Date(d));return o}).catch(function(){return o});
   });
 }
 window.__tekoLoad=load; // 検証用に差し替えできるように
@@ -454,7 +457,7 @@ function nextDue(d){
 function kindOf(name){var a=(D.accounts||[]).filter(function(x){return x.name===name})[0];return a?a.kind:null}
 
 function init(){
-  $("updatedAt").textContent=(D.state&&D.state.updatedAt)||"—";
+  var su=(D.state&&D.state.updatedAt)||"";$("updatedAt").textContent=(D.lastCommit&&D.lastCommit>su?D.lastCommit:su)||"—";
   var ys={};ys[new Date().getFullYear()]=1;
   (D.journal||[]).forEach(function(j){ys[j.date.slice(0,4)]=1});
   (D.deals||[]).forEach(function(d){["received","orderDate"].forEach(function(k){if(d[k])ys[String(d[k]).slice(0,4)]=1})});
@@ -564,12 +567,18 @@ function render(){
   var names={};(D.accounts||[]).forEach(function(a){names[a.name]=1});
   var badAcc=(D.journal||[]).filter(function(j){return!names[j.dr]||!names[j.cr]});
   var noVou=(D.journal||[]).filter(function(j){return(+j.amount>0)&&!j.voucher});
+  // 金額0のまま残っている仕訳（請求が来たら金額を入れる）
+  var zero=(D.journal||[]).filter(function(j){return!(+j.amount)});
+  // 電子取引の写しが台帳にないもの（事務処理規程：receipts/ にデータのまま保存する）。紙は封筒の原本で足りる
+  var noCopy=(D.journal||[]).filter(function(j){var v=String(j.voucher||"");return v&&!j.receipt&&v.indexOf("receipts/")!==0&&/\.pdf$|メール|サイト/i.test(v)});
   var nos={},dup=[];(D.deals||[]).forEach(function(d){["no","quoteNo","invoiceNo"].forEach(function(f){if(d[f]){if(nos[d[f]])dup.push(d[f]);nos[d[f]]=1}})});
   var late=(D.deals||[]).filter(function(d){return nextDue(d).level==="red"});
   var ids={},dupJ=[];(D.journal||[]).forEach(function(j){if(ids[j.id])dupJ.push(j.id);ids[j.id]=1});
   var C=[
     [!badAcc.length,"科目",badAcc.length?"一覧にない科目 "+badAcc.length+"件（"+badAcc.map(function(j){return j.id}).join("、")+"）":"すべて一覧の科目"],
     [!noVou.length,"証憑",noVou.length?"証憑のない支出 "+noVou.length+"件（"+noVou.map(function(j){return j.id}).join("、")+"）":"支出はすべて証憑あり"],
+    [!zero.length,"金額",zero.length?"金額が0のままの仕訳 "+zero.length+"件（"+zero.map(function(j){return j.id+" "+j.desc}).join("、")+"）。請求が来たら金額を入れる":"0円の仕訳なし"],
+    [!noCopy.length,"写しの保存",noCopy.length?"メール・サイトで受け取った証憑の写しが台帳にないもの "+noCopy.length+"件（"+noCopy.map(function(j){return j.id}).join("、")+"）。「領収書を送る」の「写真・PDFを選ぶ」から送り、メモに仕訳の番号を書いてください（新しい仕訳はつくらず、写しをつなぎます）":"電子の証憑はすべて台帳に保存"],
     [!dup.length&&!dupJ.length,"番号",(dup.length||dupJ.length)?"重なっている番号："+dup.concat(dupJ).join("、"):"重なりなし"],
     [!late.length,"期日",late.length?"期日を過ぎた案件 "+late.length+"件（"+late.map(function(d){return d.no}).join("、")+"）":"遅れなし"],
     [!(D.receipts||[]).some(function(r){return r.status==="要確認"}),"領収書",(function(){var R=D.receipts||[],w=R.filter(function(r){return r.status==="未処理"}).length,q=R.filter(function(r){return r.status==="要確認"}).length;return q?"確かめたいことがあるもの "+q+"件"+(w?"、読み取り待ち "+w+"件":""):(w?"読み取り待ち "+w+"件（毎朝に記帳）":"すべて記帳済み")})()],
@@ -860,6 +869,7 @@ function putFile(name,obj,msg){
     return r.json();
   }).then(function(j){SHA[name]=j.content.sha;return j});
 }
+function ymdhm(d){var p=function(x){return("0"+x).slice(-2)};return ymd(d)+" "+p(d.getHours())+":"+p(d.getMinutes())}
 function nowStr(){var d=new Date(),p=function(x){return("0"+x).slice(-2)};return ymd(d)+" "+p(d.getHours())+":"+p(d.getMinutes())}
 function endOfNextMonth(s){var d=new Date(s+"T00:00:00");return ymd(new Date(d.getFullYear(),d.getMonth()+2,0))}
 function nextJid(date,arr){var base=date.replace(/-/g,""),mx=0;(arr||[]).forEach(function(j){if(String(j.id).indexOf(base+"-")===0)mx=Math.max(mx,+String(j.id).split("-")[1]||0)});return base+"-"+("0"+(mx+1)).slice(-2)}
