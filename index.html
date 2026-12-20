@@ -337,6 +337,22 @@ button.small{font-size:12px;padding:4px 10px}
   </form>
 </dialog>
 
+<dialog id="kzDlg" class="dlg">
+  <form method="dialog" id="kzForm">
+    <h2>台帳の気づき</h2>
+    <p class="hint" id="kzHead" style="margin:0 0 6px"></p>
+    <div style="white-space:pre-wrap;background:var(--brass-soft);padding:10px 12px;border-radius:4px" id="kzText"></div>
+    <p class="hint" id="kzMeta"></p>
+    <div class="grid">
+      <div><label>扱い<select name="status"></select></label></div>
+      <div><label style="display:flex;gap:6px;align-items:center;margin-top:22px"><input type="checkbox" name="replied" style="width:auto;margin:0">返事をした</label></div>
+      <div class="full"><label>メモ（どう直したか、どの版で、など）<textarea name="note"></textarea></label></div>
+    </div>
+    <div class="err" id="kzErr"></div>
+    <div class="row"><span style="flex:1"></span><button type="button" id="kzCancel">閉じる</button><button type="submit" class="on">保存する</button></div>
+  </form>
+</dialog>
+
 <dialog id="cuDlg" class="dlg wide">
   <form method="dialog" id="cuForm">
     <h2 id="cuTitle">お客さま</h2>
@@ -365,6 +381,7 @@ button.small{font-size:12px;padding:4px 10px}
       <div class="full"><div class="row" style="margin:0"><span class="note" id="cuPub" style="flex:1"></span><button type="button" id="cuSend">この設定を台帳に届ける</button></div></div>
     </div>
     <h3>利用のようす（台帳からの知らせ。新しい順に8回分）</h3><div class="scroll" id="cuLog"></div>
+    <h3>届いた気づき（新しい順に10件）</h3><div id="cuKz"></div>
     <h3>メモ</h3><textarea name="memo" style="width:100%"></textarea>
     <div class="err" id="cuErr"></div>
     <div class="row"><button type="button" id="cuDel">一覧から外す</button><span style="flex:1"></span><button type="button" id="cuCancel">閉じる</button><button type="submit" class="on" id="cuSave">保存する</button></div>
@@ -461,8 +478,8 @@ var NEWS=null,NEWS_SHA=null;
 function loadNews(){return ghGet(SITE,"assets/news.json").then(function(f){NEWS=JSON.parse(f.text);NEWS_SHA=f.sha}).catch(function(){NEWS=null})}
 function load(key){
   var names=["journal","deals","accounts","rules","state","yomimono"];
-  return Promise.all(names.map(function(n){return fetchFile(n,key)}).concat([fetchFile("ayumi",key).catch(function(){return null}),fetchFile("receipts",key).catch(function(){return[]}),fetchFile("riyousha",key).catch(function(){return null}),fetchFile("riyou",key).catch(function(){return null})])).then(function(a){
-    var o={};names.forEach(function(n,i){o[n]=a[i]});o.ayumi=a[names.length];o.receipts=a[names.length+1]||[];o.riyousha=a[names.length+2];o.riyou=a[names.length+3];
+  return Promise.all(names.map(function(n){return fetchFile(n,key)}).concat([fetchFile("ayumi",key).catch(function(){return null}),fetchFile("receipts",key).catch(function(){return[]}),fetchFile("riyousha",key).catch(function(){return null}),fetchFile("riyou",key).catch(function(){return null}),fetchFile("kizuki",key).catch(function(){return null})])).then(function(a){
+    var o={};names.forEach(function(n,i){o[n]=a[i]});o.ayumi=a[names.length];o.receipts=a[names.length+1]||[];o.riyousha=a[names.length+2];o.riyou=a[names.length+3];o.kizuki=a[names.length+4];
     // 最終更新は、台帳のデータが最後に書き込まれた時刻（画面・毎朝の見回り・Claude のどれからでも）。読めなければ state.json の値
     return fetch("https://api.github.com/repos/"+OWNER+"/"+REPO+"/commits?per_page=1&t="+Date.now(),{headers:{"Authorization":"Bearer "+key,"Accept":"application/vnd.github+json"},cache:"no-store"})
       .then(function(r){return r.ok?r.json():null}).then(function(c){var d=c&&c[0]&&c[0].commit&&c[0].commit.committer&&c[0].commit.committer.date;if(d)o.lastCommit=ymdhm(new Date(d));return o}).catch(function(){return o});
@@ -529,6 +546,9 @@ function cuTodos(){var t=today(),out=[],known={};
     var ar=u.arrange||{};if((+ar.rev||0)>(+ar.publishedRev||0))add("amber","直した設定を、まだ台帳に届けていません");
     else if(ar.publishedRev&&last&&last.kRev!==undefined&&last.kRev!==""&&+last.kRev<+ar.publishedRev&&cuDays(ar.publishedAt,t)>=3)add("amber","届けた設定（版 "+ar.publishedRev+"）が、まだ台帳に入っていません");
   });
+  ((D.kizuki&&D.kizuki.log)||[]).forEach(function(k,i){if(k.status&&k.status!=="未対応"&&!(k.reply==="ほしい"&&!k.repliedAt))return;var c=String(k.code||"").toLowerCase(),u=cuUsers().filter(function(x){return String(x.code).toLowerCase()===c})[0];
+    var late=cuDays(k.at,t)>=2;var what=(!k.status||k.status==="未対応")?"気づきが届いています":"気づきに、まだ返事をしていません";
+    out.push({level:late&&k.reply==="ほしい"?"red":"amber",code:c,name:u?(u.name||c):(c||"コードなし"),msg:what+"（"+String(k.at).slice(5,10).replace("-","/")+"・"+(k.kind||"")+"）："+String(k.text||"").slice(0,60),kz:i})});
   var unk={};((D.riyou&&D.riyou.log)||[]).forEach(function(x){var c=String(x.code||"").toLowerCase();if(c&&!known[c])unk[c]=x.at});
   Object.keys(unk).forEach(function(c){out.push({level:"amber",code:c,name:c,msg:"お客さまの一覧にない利用者コードから、利用の知らせが来ています（"+String(unk[c]).slice(0,10)+"）"})});
   out.sort(function(a,b){return a.level===b.level?0:a.level==="red"?-1:1});return out}
@@ -571,6 +591,9 @@ function openCu(code){var U=cuUsers(),u=code?U.filter(function(x){return String(
   $("cuPub").textContent=a.publishedRev?"台帳に届けた設定：版 "+a.publishedRev+"（"+a.publishedAt+"）":"まだ台帳に届けていません";
   var L=cuLogs(String(u.code||"").toLowerCase()).slice(-8).reverse();
   $("cuLog").innerHTML=L.length?'<table><thead><tr><th>受け取り</th><th>できごと</th><th class="num">記録</th><th class="num">今月</th><th>最後に入れた日</th><th>機器</th></tr></thead><tbody>'+L.map(function(x){return'<tr><td class="date">'+esc(String(x.at).slice(5,16))+'</td><td>'+esc(x.ev)+'</td><td class="num">'+esc(x.entries)+'</td><td class="num">'+esc(x.monthEntries)+'</td><td class="date">'+esc(x.lastIn||"—")+'</td><td>'+esc(x.device||"")+'</td></tr>'}).join("")+'</tbody></table>':'<p class="note">まだ利用の知らせは来ていません。</p>';
+  var KL=((D.kizuki&&D.kizuki.log)||[]).map(function(k,i){return{k:k,i:i}}).filter(function(x){return String(x.k.code||"").toLowerCase()===String(u.code||"").toLowerCase()}).reverse().slice(0,10);
+  $("cuKz").innerHTML=KL.length?'<ul class="list">'+KL.map(function(x){return'<li class="click" data-kz="'+x.i+'"><span class="tag'+((x.k.status||"未対応")==="未対応"?" warn":"")+'">'+esc(x.k.status||"未対応")+'</span> '+esc(String(x.k.at).slice(0,10))+'　'+esc(String(x.k.text||"").slice(0,50))+'</li>'}).join("")+'</ul>':'<p class="note">まだ届いていません。</p>';
+  Array.prototype.forEach.call($("cuKz").querySelectorAll("[data-kz]"),function(li){li.onclick=function(){$("cuDlg").close();openKz(+li.getAttribute("data-kz"))}});
   $("cuUrl").textContent=u.code?"https://teko-works.jp/daicho/app/?u="+u.code:"";
   $("cuDel").hidden=!cuCur;$("cuErr").textContent="";$("cuDlg").showModal()}
 function cuRead(){var f=$("cuForm"),u=cuRows;
@@ -603,6 +626,18 @@ $("cuDel").onclick=function(){if(!cuCur)return;if(!window.confirm((cuCur.name||c
   var U=D.riyousha.users,i=U.indexOf(cuCur);U.splice(i,1);cuSave("台帳のお客さまを外す："+cuCur.code).then(function(){$("cuDlg").close();render()},function(x){U.splice(i,0,cuCur);$("cuErr").textContent=x.message})};
 $("cuCancel").onclick=function(){$("cuDlg").close()};
 $("addCu").onclick=function(){openCu(null)};
+
+// ── 台帳の気づき（お客さまが台帳から送った困りごと。data/kizuki.json。朝の見回りが足す）
+var KZ_ST=["未対応","すぐ直す","次の版で","見送る（理由を伝えた）","済"];var kzCur=-1;
+function openKz(i){var k=D.kizuki.log[i],f=$("kzForm");kzCur=i;
+  $("kzHead").textContent=(k.code||"コードなし")+"　"+k.at+"　"+(k.kind||"");
+  $("kzText").textContent=k.text||"";$("kzMeta").textContent="画面："+(k.screen||"—")+"　版："+(k.ver||"—")+"　機器："+(k.device||"—")+"　返事："+(k.reply||"—");
+  f.status.innerHTML=KZ_ST.map(function(x){return'<option'+((k.status||"未対応")===x?" selected":"")+'>'+x+'</option>'}).join("");
+  f.replied.checked=!!k.repliedAt;f.note.value=k.note||"";$("kzErr").textContent="";$("kzDlg").showModal()}
+$("kzForm").onsubmit=function(e){e.preventDefault();var f=$("kzForm"),k=D.kizuki.log[kzCur],old=JSON.stringify(k);
+  k.status=f.status.value;k.repliedAt=f.replied.checked?(k.repliedAt||today()):"";k.note=f.note.value.trim();
+  putFile("kizuki",D.kizuki,"台帳の気づき："+(k.code||"なし")+" "+k.status).then(function(){$("kzDlg").close();render()},function(x){D.kizuki.log[kzCur]=JSON.parse(old);$("kzErr").textContent=x.message})};
+$("kzCancel").onclick=function(){$("kzDlg").close()};
 
 function init(){
   var su=(D.state&&D.state.updatedAt)||"";$("updatedAt").textContent=(D.lastCommit&&D.lastCommit>su?D.lastCommit:su)||"—";
@@ -686,7 +721,7 @@ function render(){
   var al=$("alerts");
   if(A.length||YD.length||TD.length||TS.length||RQ.length||CT.length){
     al.className="alerts";al.hidden=false;
-    al.innerHTML='<h2>対応が要ること（'+(A.length+YD.length+TD.length+TS.length+RQ.length+CT.length)+'件）</h2><ul>'+CT.map(function(c){return'<li><span class="tag '+(c.level==="red"?"alert":"warn")+'">台帳のお客さま</span><b>'+esc(c.name)+'</b>　'+esc(c.msg)+(cuUsers().some(function(u){return String(u.code).toLowerCase()===c.code})?'<button data-cuopen="'+esc(c.code)+'">開く</button>':'')+'</li>'}).join("")+RQ.map(function(r){return'<li><span class="tag alert">領収書</span>確かめたいことがあります：<b>'+esc(r.ask||"内容の確認")+'</b><button data-rcopen="'+esc(r.id)+'">開く</button></li>'}).join("")+TD.map(function(t){return'<li><span class="tag alert">予定</span>期日を過ぎています：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+TS.map(function(t){var n=days(today(),t.due);return'<li><span class="tag warn">予定</span>'+(n===0?'今日が期日です':'期日まであと'+n+'日')+'：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+YD.map(function(y){
+    al.innerHTML='<h2>対応が要ること（'+(A.length+YD.length+TD.length+TS.length+RQ.length+CT.length)+'件）</h2><ul>'+CT.map(function(c){return'<li><span class="tag '+(c.level==="red"?"alert":"warn")+'">台帳のお客さま</span><b>'+esc(c.name)+'</b>　'+esc(c.msg)+(c.kz!==undefined?'<button data-kzopen="'+c.kz+'">開く</button>':cuUsers().some(function(u){return String(u.code).toLowerCase()===c.code})?'<button data-cuopen="'+esc(c.code)+'">開く</button>':'')+'</li>'}).join("")+RQ.map(function(r){return'<li><span class="tag alert">領収書</span>確かめたいことがあります：<b>'+esc(r.ask||"内容の確認")+'</b><button data-rcopen="'+esc(r.id)+'">開く</button></li>'}).join("")+TD.map(function(t){return'<li><span class="tag alert">予定</span>期日を過ぎています：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+TS.map(function(t){var n=days(today(),t.due);return'<li><span class="tag warn">予定</span>'+(n===0?'今日が期日です':'期日まであと'+n+'日')+'：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+YD.map(function(y){
       if(y.status==="note下書き")return'<li><span class="tag warn">読みもの</span>下書きができました：<b>'+esc(y.title)+'</b>'+(y.publishBy?'（投稿予定日 '+esc(md(y.publishBy))+'）':'')+'<button class="on" data-yopen="'+esc(y.id)+'">確認・投稿する</button><button data-yposted="'+esc(y.id)+'">投稿した</button></li>';
       if(y.status==="要修正")return'<li><span class="tag alert">読みもの</span>確認の結果、直したほうがよい点があります：<b>'+esc(y.title)+'</b><button data-yedit="'+esc(y.id)+'">開く</button></li>';
       return'<li><span class="tag warn">読みもの</span>'+(y.status==="確認済"?"確認が済みました":"原稿ができました")+'：<b>'+esc(y.title)+'</b>'+(y.publishBy?'（投稿予定日 '+esc(md(y.publishBy))+'）':'')+'<button class="on" data-ytonote="'+esc(y.id)+'">note に写す</button><button data-yposted="'+esc(y.id)+'">投稿した</button></li>'}).join("")+A.map(function(x){
@@ -694,6 +729,7 @@ function render(){
       return'<li><span class="tag '+(x.n.level==="red"?"alert":"warn")+'">'+(x.n.level==="red"?"遅れ":"もうすぐ")+'</span><b>'+esc(x.d.no)+'</b>'+esc(x.d.client)+'　'+esc(msg)+'（'+esc(x.n.label)+'）<button data-id="'+esc(x.d.id)+'">開く</button></li>'}).join("")+'</ul>';
     Array.prototype.forEach.call(al.querySelectorAll("button[data-rcopen]"),function(b){b.onclick=function(){openRc(b.getAttribute("data-rcopen"))}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-cuopen]"),function(b){b.onclick=function(){openCu(b.getAttribute("data-cuopen"))}});
+    Array.prototype.forEach.call(al.querySelectorAll("button[data-kzopen]"),function(b){b.onclick=function(){openKz(+b.getAttribute("data-kzopen"))}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-ayjump]"),function(b){b.onclick=function(){$("aySec").scrollIntoView({behavior:"smooth"})}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-id]"),function(b){b.onclick=function(){openDeal(b.getAttribute("data-id"))}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-yopen]"),function(b){b.onclick=function(){var y=D.yomimono.filter(function(x){return x.id===b.getAttribute("data-yopen")})[0];window.open(yomiOpen(y),"_blank","noopener")}});
