@@ -148,6 +148,26 @@ button.small{font-size:12px;padding:4px 10px}
 .ay-add{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.ay-add input{font-family:var(--gothic);font-size:13px;padding:5px 8px;border:1px solid var(--line);border-radius:3px}
 .ay-add input[name=t]{flex:1;min-width:12em}
 @media (max-width:760px){.ay-nums{grid-template-columns:1fr 1fr}.ay-cols{grid-template-columns:1fr}}
+/* 画面を5つに分ける（いま・予定・お金・仕事・サイト）。よく使うものほど手前に。2026-12-20 */
+.vnav{display:flex;gap:4px;margin:-8px 0 18px;position:sticky;top:0;z-index:15;background:var(--paper);padding:8px 0;border-bottom:1px solid var(--line)}
+.vnav button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;border:1px solid transparent;background:none;border-radius:8px;padding:9px 6px;font-size:14px;color:var(--ink2);position:relative;cursor:pointer}
+.vnav button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.vnav button:hover{background:var(--brass-soft)}
+.vnav button.on{background:var(--ink);color:var(--paper);font-weight:700}
+.vnav .bd{min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;font-style:normal;line-height:18px;padding:0 5px;font-weight:700}
+.vnav .bd:empty{display:none}
+.voff{display:none!important}
+@media (min-width:761px){.rc-fab{display:none}}
+.ay-list li .x{min-width:0;overflow-wrap:anywhere}.wrap{overflow-x:clip}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 18px}
+.quick button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border:1px solid var(--line);background:var(--card);border-radius:8px;font-size:13px;color:var(--ink);cursor:pointer}
+.quick button svg{width:26px;height:26px;fill:none;stroke:var(--brass);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.quick button.main{background:var(--ink);color:var(--paper);border-color:var(--ink)}.quick button.main svg{stroke:var(--paper)}
+.quick button:hover{border-color:var(--brass)}
+.ay-list .sub{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.ay-list li.open .sub{display:block;-webkit-line-clamp:unset}
+.foot{margin-top:40px;padding-top:12px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;font-size:12px}
+.foot button{font-size:12px;color:var(--mute);background:none;border:1px solid var(--line)}
 #loading{text-align:center;color:var(--mute);margin:120px 0;font-family:var(--mincho)}
 @media (max-width:760px){
   .kpis{grid-template-columns:repeat(2,1fr)}
@@ -155,6 +175,18 @@ button.small{font-size:12px;padding:4px 10px}
   .kpi .v{font-size:22px}
   h1{font-size:24px}
   .hide-sm{display:none}
+  .vnav{position:fixed;left:0;right:0;top:auto;bottom:0;margin:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-top:1px solid var(--line);border-bottom:0;box-shadow:0 -2px 10px rgba(0,0,0,.06);z-index:25}
+  .vnav button{flex-direction:column;gap:2px;font-size:11px;padding:6px 2px}
+  .vnav button.on{background:none;color:var(--ink);font-weight:700}
+  .vnav button.on svg{stroke:var(--brass);stroke-width:2.2}
+  .vnav .bd{position:absolute;top:2px;left:50%;margin-left:6px;min-width:16px;height:16px;line-height:16px;font-size:10px}
+  .wrap{padding-bottom:96px}
+  .rc-fab{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .quick{grid-template-columns:repeat(2,1fr)}
+  .chatlink{white-space:normal}
+  .ay-cols>div:first-child{order:2}
+  .ay-list li input[type=date]{width:8.6em}
+  #rcHead{display:none}
 }
 </style>
 </head>
@@ -175,13 +207,16 @@ button.small{font-size:12px;padding:4px 10px}
     <h1>てこ 台帳<small>帳簿と案件</small></h1>
     <div class="meta">
       <div>最終更新 <span id="updatedAt">—</span></div>
-      <div><button class="on" id="rcHead">領収書を送る</button><select id="yearSel" aria-label="年"></select><button id="reload">読み直す</button><button id="forget">この端末から鍵を外す</button></div>
+      <div><button class="on" id="rcHead">領収書を送る</button><select id="yearSel" aria-label="年"></select><button id="reload">読み直す</button></div>
     </div>
   </header>
 
-  <section id="alerts" class="alerts" hidden></section>
+<nav class="vnav" id="vnav" aria-label="画面"><button type="button" data-view="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>いま</span><i class="bd" id="bd_home"></i></button><button type="button" data-view="plan"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="1.5"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span>予定</span><i class="bd" id="bd_plan"></i></button><button type="button" data-view="money"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M9 8l3 4 3-4M12 12v5M9.5 13h5M9.5 15.5h5"/></svg><span>お金</span><i class="bd" id="bd_money"></i></button><button type="button" data-view="work"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="12" rx="1.5"/><path d="M9 7V5h6v2M4 12h16"/></svg><span>仕事</span><i class="bd" id="bd_work"></i></button><button type="button" data-view="site"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.5 2.5 2.5 13.5 0 16M12 4c-2.5 2.5-2.5 13.5 0 16"/></svg><span>サイト</span><i class="bd" id="bd_site"></i></button></nav>
+<div class="quick" data-v="home"><button type="button" class="main" id="qRc"><svg viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>領収書を送る</button><button type="button" id="qAy"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="1.5"/><path d="M4 10h16M12 13v5M9.5 15.5h5"/></svg>予定を足す</button><button type="button" id="qDeal"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="12" rx="1.5"/><path d="M9 7V5h6v2M12 11v5M9.5 13.5h5"/></svg>案件を足す</button><button type="button" id="qNews"><svg viewBox="0 0 24 24"><path d="M5 5h11v14H5z"/><path d="M16 9h3v8a2 2 0 0 1-2 2h-1M8 9h5M8 12h5M8 15h3"/></svg>お知らせを足す</button></div>
+  <section id="alerts" class="alerts" data-v="home" hidden></section>
+<section class="card" data-v="home" id="todaySec"><div class="cardhead"><h2>この7日の予定</h2><button type="button" data-go="plan">すべての予定</button></div><ul class="list ay-list" id="todayList"></ul></section>
 
-  <section class="card" id="aySec">
+  <section class="card" id="aySec" data-v="plan">
     <div class="cardhead"><h2>歩みと予定</h2><span class="note" id="ayNote"></span></div>
     <div class="ay-road" id="ayRoad"></div>
     <div class="ay-ends" id="ayEnds"></div>
@@ -197,11 +232,11 @@ button.small{font-size:12px;padding:4px 10px}
     </div>
   </section>
 
-  <section>
+  <section data-v="home money">
     <div class="kpis" id="kpis"></div>
   </section>
 
-  <section class="grid2">
+  <section class="grid2" data-v="money">
     <div class="card">
       <h2>月ごとの収支</h2>
       <div class="chart" id="chart"></div>
@@ -214,13 +249,13 @@ button.small{font-size:12px;padding:4px 10px}
     </div>
   </section>
 
-  <section class="card" id="cuSec">
+  <section class="card" id="cuSec" data-v="work">
     <div class="cardhead"><h2>台帳のお客さま</h2><button id="addCu">＋ お客さまを足す</button></div>
     <p class="note" style="margin:6px 0 4px">お客さま向けの てこ台帳 の、お約束（期間・料金・オプション）、請求と入金、段取り、利用のようす（台帳からの知らせ：件数と日付だけ）。気にかけることは、上の「対応が要ること」に自動で出ます。行を押すと開きます。</p>
     <div class="scroll"><table id="cuList"></table></div>
   </section>
 
-  <section class="grid2">
+  <section class="grid2" data-v="work">
     <div class="card">
       <div class="cardhead"><h2>案件</h2><button id="addDeal">＋ 案件を足す</button></div>
       <p class="note" style="margin:6px 0 4px">行を押すと、状態や日付を直せます。</p>
@@ -237,7 +272,7 @@ button.small{font-size:12px;padding:4px 10px}
     </div>
   </section>
 
-  <section class="grid2" id="siteSec">
+  <section class="grid2" id="siteSec" data-v="site">
     <div class="card">
       <div class="cardhead"><h2>お知らせ</h2><button id="addNews">＋ お知らせを足す</button></div>
       <p class="note" style="margin:6px 0 4px">保存すると、数分でサイトのトップと「お知らせ」に載ります。</p>
@@ -250,21 +285,22 @@ button.small{font-size:12px;padding:4px 10px}
     </div>
   </section>
 
-  <section class="card" id="rcSec">
+  <section class="card" id="rcSec" data-v="money">
     <div class="cardhead"><h2>領収書</h2><button id="rcAdd">＋ 領収書を送る</button></div>
     <p class="note" style="margin:6px 0 4px">スマホで撮って送ると、てこが読み取って仕訳に入れます（毎朝）。紙の原本は、月ごとの封筒に入れて保管してください。<span id="rcNote"></span></p>
     <ul class="list" id="rcList"></ul>
   </section>
 
-  <section class="card">
+  <section class="card" data-v="money">
     <h2>仕訳</h2>
     <div class="tabs" id="monthTabs"></div>
     <div class="scroll"><table id="journal"></table></div>
   </section>
 
-  <section>
+  <section data-v="money">
     <details><summary>仕訳の決めごと</summary><ul id="rules"></ul></details>
   </section>
+  <footer class="foot"><button id="forget">この端末から鍵を外す</button></footer>
 </div>
 
 <button class="rc-fab" id="rcFab" hidden>領収書を送る</button>
@@ -649,8 +685,26 @@ function init(){
   var list=Object.keys(ys).sort().reverse();
   if(!year)year=list[0];
   $("yearSel").innerHTML=list.map(function(y){return'<option'+(y==year?" selected":"")+'>'+y+'</option>'}).join("");
-  render();
+  render();renderToday();setView(VIEW);
 }
+// ── 画面の切り替え（いま・予定・お金・仕事・サイト）。最後に見た画面を覚える
+var VIEW=(function(){try{return localStorage.getItem("teko-kanri-view")||"home"}catch(e){return"home"}})();
+function setView(v){VIEW=v;try{localStorage.setItem("teko-kanri-view",v)}catch(e){}
+  Array.prototype.forEach.call(document.querySelectorAll("#app [data-v]"),function(el){el.classList.toggle("voff",el.getAttribute("data-v").split(" ").indexOf(v)<0)});
+  Array.prototype.forEach.call(document.querySelectorAll("#vnav [data-view]"),function(b){var on=b.getAttribute("data-view")===v;b.classList.toggle("on",on);if(on)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+  $("rcFab").classList.toggle("voff",v==="home")}
+function badges(){var al=$("alerts"),n=al&&!al.classList.contains("calm")?al.querySelectorAll("li").length:0;
+  var late=ayLate().length,rq=(D.receipts||[]).filter(function(r){return r.status==="要確認"}).length,cu=cuTodos().length;
+  var y=(D.yomimono||[]).filter(function(x){return["note下書き","要修正","原稿","確認済"].indexOf(x.status)>=0}).length;
+  $("bd_home").textContent=n||"";$("bd_plan").textContent=late||"";$("bd_money").textContent=rq||"";$("bd_work").textContent=cu||"";$("bd_site").textContent=""}
+// いまの画面：この7日の予定（期日を過ぎたものを先に）
+function renderToday(){var t=today(),lim=addDays(t,7),A=D.ayumi;if(!A){$("todaySec").hidden=true;badges();return}
+  var L=(A.tasks||[]).filter(function(x){return!x.done&&x.due&&x.due<=lim}).sort(function(a,b){return a.due<b.due?-1:1});
+  $("todayList").innerHTML=L.length?L.map(function(x){var late=x.due<t;return'<li class="'+(late?"late":"")+'"><input type="checkbox" data-tdone="'+esc(x.id)+'" title="済ませたら印"><span class="d">'+(late?"遅れ ":"")+esc(md(x.due))+'</span><span class="x">'+esc(x.title)+chatLink(x.chat)+(x.memo?'<span class="sub">'+esc(x.memo)+'</span>':'')+'</span></li>'}).join(""):'<li class="note">この7日に期日の予定はありません。</li>';
+  Array.prototype.forEach.call($("todayList").querySelectorAll("[data-tdone]"),function(c){c.onchange=function(){var id=c.getAttribute("data-tdone");ayEdit(function(A){A.tasks.forEach(function(x){if(x.id===id){x.done=c.checked;x.doneAt=today()}})},"予定：済ませた")}});
+  badges()}
+document.addEventListener("click",function(ev){var g=ev.target.closest&&ev.target.closest("[data-go],[data-view]");if(g&&document.getElementById("vnav").contains(g)||g&&g.hasAttribute("data-go")){setView(g.getAttribute("data-view")||g.getAttribute("data-go"));window.scrollTo(0,0);return}
+  var s=ev.target.closest&&ev.target.closest(".ay-list .sub");if(s){s.closest("li").classList.toggle("open")}});
 
 function render(){
   var J=(D.journal||[]).filter(function(j){return j.date.slice(0,4)==year}).sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.id<b.id?-1:1)});
@@ -732,7 +786,7 @@ function render(){
     Array.prototype.forEach.call(al.querySelectorAll("button[data-rcopen]"),function(b){b.onclick=function(){openRc(b.getAttribute("data-rcopen"))}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-cuopen]"),function(b){b.onclick=function(){openCu(b.getAttribute("data-cuopen"))}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-kzopen]"),function(b){b.onclick=function(){openKz(+b.getAttribute("data-kzopen"))}});
-    Array.prototype.forEach.call(al.querySelectorAll("button[data-ayjump]"),function(b){b.onclick=function(){$("aySec").scrollIntoView({behavior:"smooth"})}});
+    Array.prototype.forEach.call(al.querySelectorAll("button[data-ayjump]"),function(b){b.onclick=function(){setView("plan")}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-id]"),function(b){b.onclick=function(){openDeal(b.getAttribute("data-id"))}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-yopen]"),function(b){b.onclick=function(){var y=D.yomimono.filter(function(x){return x.id===b.getAttribute("data-yopen")})[0];window.open(yomiOpen(y),"_blank","noopener")}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-ytonote]"),function(b){b.onclick=function(){openToNote(D.yomimono.filter(function(x){return x.id===b.getAttribute("data-ytonote")})[0])}});
@@ -867,6 +921,8 @@ function putBin(path,b64,msg){
 function stamp(){var d=new Date(),p=function(x){return("0"+x).slice(-2)};return ymd(d).replace(/-/g,"")+"-"+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())}
 $("rcForm").cam.onchange=rcPreview;$("rcForm").pick.onchange=rcPreview;
 $("rcHead").onclick=openRcSend;$("rcAdd").onclick=openRcSend;$("rcFab").onclick=openRcSend;
+$("qRc").onclick=openRcSend;$("qDeal").onclick=function(){$("addDeal").click()};$("qNews").onclick=function(){$("addNews").click()};
+$("qAy").onclick=function(){setView("plan");var f=$("ayAdd");f.scrollIntoView({block:"center"});f.t.focus()};
 $("rcCancel").onclick=function(){$("rcDlg").close()};
 $("rcMore").onclick=function(){$("rcDone").close();openRcSend()};
 $("rcForm").onsubmit=function(e){
