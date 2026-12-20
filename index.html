@@ -374,7 +374,7 @@ button.small{font-size:12px;padding:4px 10px}
     <h3>このお客さまの台帳に届ける設定</h3>
     <p class="hint" style="margin:0 0 6px">お客さまが次に台帳を開いた時に入ります。足すだけで、お客さまが自分で直したものは上書きしません。お名前・料金・メモは届けません。</p>
     <div class="grid">
-      <div><label>やよいの版<select name="yed"><option value="">（お客さまが選ぶ）</option><option value="desktop">パソコンの版（やよいの青色申告）</option><option value="online">オンラインの版</option></select></label></div>
+      <div><label>会計ソフト<select name="yed"><option value="">（お客さまが選ぶ）</option><option value="desktop">やよい・パソコンの版（やよいの青色申告）</option><option value="online">やよい・オンラインの版</option><option value="mf">マネーフォワード クラウド確定申告</option></select></label></div>
       <div><label>お知らせ（台帳の「気にかけること」に出る。120字まで）<input name="notice" maxlength="120" placeholder="例：1月8日 10時に、ご一緒に設定します。"></label></div>
       <div><label>足す科目（1行に1つ。収入は「収入：」を頭に）<textarea name="kam" placeholder="機材費&#10;収入：講師料"></textarea></label></div>
       <div><label>やよいの名前の合わせ方（台帳の名前＝やよいの科目／補助）<textarea name="ymap" placeholder="機材費＝工具器具備品&#10;普通預金（事業用口座）＝普通預金／みずほ"></textarea></label></div>
@@ -521,7 +521,7 @@ function kindOf(name){var a=(D.accounts||[]).filter(function(x){return x.name===
 // ── 台帳のお客さま（お客さま向け てこ台帳 の提供と運用。riyousha.json＝お約束と段取り、riyou.json＝台帳からの利用の知らせ）
 // お客さまの帳簿の中身は、てこには来ない。ここで扱うのは、お約束（期間・料金・オプション）、請求の予定と入金、段取り、利用の知らせ（件数と日付）、台帳に届ける設定だけ。
 var CU_KINDS=["試験利用","契約","休止","終了"];
-var CU_LATEST="てこ台帳 0.8.3"; // いま公開している版（台帳の版を上げたら直す）
+var CU_LATEST="てこ台帳 0.9"; // いま公開している版（台帳の版を上げたら直す）
 function cuUsers(){return(D.riyousha&&D.riyousha.users)||[]}
 function cuLogs(code){return((D.riyou&&D.riyou.log)||[]).filter(function(x){return String(x.code||"").toLowerCase()===code}).sort(function(a,b){return a.at<b.at?-1:1})}
 function cuDays(a,b){return Math.round((new Date(b+"T00:00:00")-new Date(String(a).slice(0,10)+"T00:00:00"))/864e5)}
