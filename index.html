@@ -540,6 +540,7 @@ function cuTodos(){var t=today(),out=[],known={};
     if(u.start&&u.start<=t&&!L.length&&cuDays(u.start,t)>=3)add("amber","まだ台帳が開かれていません（"+md(u.start)+" から）");
     if(last&&last.setup!=="済"&&cuDays(L[0].at,t)>=3)add("amber","はじめの設定が、まだ済んでいません");
     var firstSet=L.filter(function(x){return x.setup==="済"})[0];
+    if(last&&last.onb&&!/（済）/.test(last.onb)){var since=L.filter(function(x){return x.onb===last.onb})[0];if(since&&cuDays(since.at,t)>=5)add("amber","導入の手順が "+last.onb+" のまま "+cuDays(since.at,t)+"日止まっています（声をかけるか、手引きを直す）")}
     if(firstSet&&last&&!(+last.entries>0)&&cuDays(firstSet.at,t)>=7)add("amber","設定のあと7日、記録がまだ入っていません");
     var sd=+u.staleDays||14;if(last&&+last.entries>0&&cuDays(last.at,t)>sd)add("amber","最後の利用の知らせから "+cuDays(last.at,t)+"日たっています（止まっていないか）");
     if(last&&last.ver&&last.ver.indexOf(CU_LATEST)<0)add("amber","古い版（"+last.ver+"）で開かれています。開き直すと新しい版になります");
@@ -556,6 +557,7 @@ function cuState(u){var L=cuLogs(String(u.code||"").toLowerCase()),last=L.length
   if(!last)return{tag:"",label:"まだ開かれていない"};
   if(last.setup!=="済")return{tag:"warn",label:"設定の途中"};
   if(!(+last.entries>0))return{tag:"warn",label:"記録はまだ"};
+  if(last.onb&&!/（済）/.test(last.onb))return{tag:"warn",label:"導入の途中"};
   return{tag:"",label:"使われている"}}
 function renderCu(){var U=cuUsers(),t=today();
   if(!$("cuList"))return;
@@ -563,7 +565,7 @@ function renderCu(){var U=cuUsers(),t=today();
     var nb=(u.billing||[]).filter(function(b){return!b.paid}).sort(function(a,b){return(a.due||"9")<(b.due||"9")?-1:1})[0];
     var fee=[u.fee&&u.fee.setup?"導入 "+yen(u.fee.setup)+"円":"",u.fee&&u.fee.monthly?"月 "+yen(u.fee.monthly)+"円":"",u.fee&&u.fee.yearly?"年 "+yen(u.fee.yearly)+"円":""].filter(Boolean).join("・")||"なし";
     var op=(u.options||[]).map(function(o){return o.name}).join("・");
-    return'<tr class="click" data-cu="'+esc(code)+'"><td>'+esc(u.name||code)+'<span class="sub">'+esc(code)+'</span></td><td><span class="tag'+(u.kind==="終了"?"":u.kind==="試験利用"?" warn":"")+'">'+esc(u.kind||"—")+'</span><span class="sub">'+esc(u.start?md(u.start):"")+'〜'+esc(u.end?md(u.end):"")+'</span></td><td>'+esc(fee)+(op?'<span class="sub">'+esc(op)+'</span>':'')+'</td><td><span class="tag '+st.tag+'">'+esc(st.label)+'</span><span class="sub">'+(last?"最後 "+esc(String(last.at).slice(5,10).replace("-","/"))+"・記録 "+esc(last.entries||0)+"件・"+esc(last.device||""):"")+'</span></td><td class="date">'+(nb?esc(md(nb.due))+'<span class="sub">'+esc(nb.what||"")+" "+yen(nb.amount)+'円</span>':"—")+'</td></tr>'}).join("")+'</tbody>':'<tr><td class="empty">まだいません。「＋ お客さまを足す」から入れてください。</td></tr>';
+    return'<tr class="click" data-cu="'+esc(code)+'"><td>'+esc(u.name||code)+'<span class="sub">'+esc(code)+'</span></td><td><span class="tag'+(u.kind==="終了"?"":u.kind==="試験利用"?" warn":"")+'">'+esc(u.kind||"—")+'</span><span class="sub">'+esc(u.start?md(u.start):"")+'〜'+esc(u.end?md(u.end):"")+'</span></td><td>'+esc(fee)+(op?'<span class="sub">'+esc(op)+'</span>':'')+'</td><td><span class="tag '+st.tag+'">'+esc(st.label)+'</span><span class="sub">'+(last?"最後 "+esc(String(last.at).slice(5,10).replace("-","/"))+"・記録 "+esc(last.entries||0)+"件・"+esc(last.device||"")+(last.onb?"<br>導入 "+esc(last.onb):""):"")+'</span></td><td class="date">'+(nb?esc(md(nb.due))+'<span class="sub">'+esc(nb.what||"")+" "+yen(nb.amount)+'円</span>':"—")+'</td></tr>'}).join("")+'</tbody>':'<tr><td class="empty">まだいません。「＋ お客さまを足す」から入れてください。</td></tr>';
   Array.prototype.forEach.call($("cuList").querySelectorAll("tr.click"),function(tr){tr.onclick=function(){openCu(tr.getAttribute("data-cu"))}});
 }
 // ── お客さまの窓
