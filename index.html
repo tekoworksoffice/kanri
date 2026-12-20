@@ -521,7 +521,7 @@ function kindOf(name){var a=(D.accounts||[]).filter(function(x){return x.name===
 // ── 台帳のお客さま（お客さま向け てこ台帳 の提供と運用。riyousha.json＝お約束と段取り、riyou.json＝台帳からの利用の知らせ）
 // お客さまの帳簿の中身は、てこには来ない。ここで扱うのは、お約束（期間・料金・オプション）、請求の予定と入金、段取り、利用の知らせ（件数と日付）、台帳に届ける設定だけ。
 var CU_KINDS=["試験利用","契約","休止","終了"];
-var CU_LATEST="てこ台帳 0.8.1"; // いま公開している版（台帳の版を上げたら直す）
+var CU_LATEST="てこ台帳 0.8.2"; // いま公開している版（台帳の版を上げたら直す）
 function cuUsers(){return(D.riyousha&&D.riyousha.users)||[]}
 function cuLogs(code){return((D.riyou&&D.riyou.log)||[]).filter(function(x){return String(x.code||"").toLowerCase()===code}).sort(function(a,b){return a.at<b.at?-1:1})}
 function cuDays(a,b){return Math.round((new Date(b+"T00:00:00")-new Date(String(a).slice(0,10)+"T00:00:00"))/864e5)}
