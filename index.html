@@ -457,6 +457,11 @@ button.small{font-size:12px;padding:4px 10px}
     <h2>note に写す</h2>
     <p class="note" id="toNoteName"></p>
     <ol style="font-size:14px;line-height:2;padding-left:1.4em">
+      <li><b>おすすめ：</b><button type="button" class="on" id="tnSide">サイドバーへの頼み方を写す</button> → note を開き、Chrome の右のサイドバーの Claude に貼る（題・本文・見出し・カードまで入れて、下書きで止まります）</li>
+      <li>公開の画面で <button type="button" id="tnTags">ハッシュタグを写す</button> → ハッシュタグの欄に貼る</li>
+    </ol>
+    <p class="note">自分で貼る時は、こちら：</p>
+    <ol style="font-size:14px;line-height:2;padding-left:1.4em">
       <li><button type="button" id="tnOpen">note の新しい記事を開く</button></li>
       <li><button type="button" id="tnTitle">題を写す</button> → note の題の欄に貼りつける</li>
       <li><button type="button" id="tnBody">本文を写す</button> → 本文の欄に貼りつける（見出し・段落・リンクはそのまま入ります）</li>
@@ -770,7 +775,7 @@ function render(){
   // 対応が要ること
   var A=[];deals.forEach(function(d){var n=nextDue(d);if(n.level)A.push({d:d,n:n})});
   A.sort(function(a,b){return(a.n.level===b.n.level?0:a.n.level==="red"?-1:1)||(a.n.date<b.n.date?-1:1)});
-  var YD=(D.yomimono||[]).filter(function(y){if(y.posted)return false;return y.status==="note下書き"||y.status==="原稿のみ"||(y.author==="seki"&&(y.status==="確認済"||y.status==="要修正"))});
+  var YD=(D.yomimono||[]).filter(function(y){if(y.posted)return false;return y.status==="note下書き"||y.status==="原稿のみ"||(y.author==="seki"&&(y.status==="確認済"||y.status==="要修正"))}).sort(function(a,b){return(a.publishBy||"9")<(b.publishBy||"9")?-1:1});
   var TD=ayLate(),TS=aySoon();
   var RQ=(D.receipts||[]).filter(function(r){return r.status==="要確認"});
   var CT=cuTodos();renderCu();
@@ -778,9 +783,9 @@ function render(){
   if(A.length||YD.length||TD.length||TS.length||RQ.length||CT.length){
     al.className="alerts";al.hidden=false;
     al.innerHTML='<h2>対応が要ること（'+(A.length+YD.length+TD.length+TS.length+RQ.length+CT.length)+'件）</h2><ul>'+CT.map(function(c){return'<li><span class="tag '+(c.level==="red"?"alert":"warn")+'">台帳のお客さま</span><b>'+esc(c.name)+'</b>　'+esc(c.msg)+(c.kz!==undefined?'<button data-kzopen="'+c.kz+'">開く</button>':cuUsers().some(function(u){return String(u.code).toLowerCase()===c.code})?'<button data-cuopen="'+esc(c.code)+'">開く</button>':'')+'</li>'}).join("")+RQ.map(function(r){return'<li><span class="tag alert">領収書</span>確かめたいことがあります：<b>'+esc(r.ask||"内容の確認")+'</b><button data-rcopen="'+esc(r.id)+'">開く</button></li>'}).join("")+TD.map(function(t){return'<li><span class="tag alert">予定</span>期日を過ぎています：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+TS.map(function(t){var n=days(today(),t.due);return'<li><span class="tag warn">予定</span>'+(n===0?'今日が期日です':'期日まであと'+n+'日')+'：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+YD.map(function(y){
-      if(y.status==="note下書き")return'<li><span class="tag warn">読みもの</span>下書きができました：<b>'+esc(y.title)+'</b>'+(y.publishBy?'（投稿予定日 '+esc(md(y.publishBy))+'）':'')+'<button class="on" data-yopen="'+esc(y.id)+'">確認・投稿する</button><button data-yposted="'+esc(y.id)+'">投稿した</button></li>';
+      if(y.status==="note下書き")return'<li><span class="tag warn">読みもの</span>下書きができました：<b>'+esc(y.title)+'</b>'+(y.publishBy?'（投稿予定日 '+esc(md(y.publishBy))+'）':'')+'<button class="on" data-yopen="'+esc(y.id)+'">確認・投稿する</button>'+(y.body?'<button data-yside="'+esc(y.id)+'">サイドバー用の頼み方を写す</button>':'')+(y.hashtags&&y.hashtags.length?'<button data-ytags="'+esc(y.id)+'">ハッシュタグを写す</button>':'')+'<button data-yposted="'+esc(y.id)+'">投稿した</button></li>';
       if(y.status==="要修正")return'<li><span class="tag alert">読みもの</span>確認の結果、直したほうがよい点があります：<b>'+esc(y.title)+'</b><button data-yedit="'+esc(y.id)+'">開く</button></li>';
-      return'<li><span class="tag warn">読みもの</span>'+(y.status==="確認済"?"確認が済みました":"原稿ができました")+'：<b>'+esc(y.title)+'</b>'+(y.publishBy?'（投稿予定日 '+esc(md(y.publishBy))+'）':'')+'<button class="on" data-ytonote="'+esc(y.id)+'">note に写す</button><button data-yposted="'+esc(y.id)+'">投稿した</button></li>'}).join("")+A.map(function(x){
+      return'<li><span class="tag warn">読みもの</span>'+(y.status==="確認済"?"確認が済みました":"原稿ができました")+'：<b>'+esc(y.title)+'</b>'+(y.publishBy?'（投稿予定日 '+esc(md(y.publishBy))+'）':'')+'<button class="on" data-yside="'+esc(y.id)+'">サイドバー用の頼み方を写す</button>'+(y.hashtags&&y.hashtags.length?'<button data-ytags="'+esc(y.id)+'">ハッシュタグを写す</button>':'')+'<button data-ytonote="'+esc(y.id)+'">ほかの写し方</button><button data-yposted="'+esc(y.id)+'">投稿した</button></li>'}).join("")+A.map(function(x){
       var msg=x.n.level==="red"?x.n.what+"の期日を過ぎています":x.n.what+"の期日が近づいています";
       return'<li><span class="tag '+(x.n.level==="red"?"alert":"warn")+'">'+(x.n.level==="red"?"遅れ":"もうすぐ")+'</span><b>'+esc(x.d.no)+'</b>'+esc(x.d.client)+'　'+esc(msg)+'（'+esc(x.n.label)+'）<button data-id="'+esc(x.d.id)+'">開く</button></li>'}).join("")+'</ul>';
     Array.prototype.forEach.call(al.querySelectorAll("button[data-rcopen]"),function(b){b.onclick=function(){openRc(b.getAttribute("data-rcopen"))}});
@@ -789,6 +794,8 @@ function render(){
     Array.prototype.forEach.call(al.querySelectorAll("button[data-ayjump]"),function(b){b.onclick=function(){setView("plan")}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-id]"),function(b){b.onclick=function(){openDeal(b.getAttribute("data-id"))}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-yopen]"),function(b){b.onclick=function(){var y=D.yomimono.filter(function(x){return x.id===b.getAttribute("data-yopen")})[0];window.open(yomiOpen(y),"_blank","noopener")}});
+    Array.prototype.forEach.call(al.querySelectorAll("button[data-yside]"),function(b){b.onclick=function(){sbCopy(D.yomimono.filter(function(x){return x.id===b.getAttribute("data-yside")})[0],"prompt")}});
+    Array.prototype.forEach.call(al.querySelectorAll("button[data-ytags]"),function(b){b.onclick=function(){sbCopy(D.yomimono.filter(function(x){return x.id===b.getAttribute("data-ytags")})[0],"tags")}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-ytonote]"),function(b){b.onclick=function(){openToNote(D.yomimono.filter(function(x){return x.id===b.getAttribute("data-ytonote")})[0])}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-yposted]"),function(b){b.onclick=function(){markPosted(D.yomimono.filter(function(x){return x.id===b.getAttribute("data-yposted")})[0])}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-yedit]"),function(b){b.onclick=function(){openYomi(b.getAttribute("data-yedit"))}});
@@ -1025,9 +1032,43 @@ function copyRich(html,text){
   }
   return navigator.clipboard?navigator.clipboard.writeText(text):Promise.reject(new Error("この端末では写せません"));
 }
+// サイドバーへの頼み方（note-unyou.md の型。Chrome の拡張機能の Claude に貼る）
+function sbBody(y){
+  var src=((y.lead?y.lead+"\n\n":"")+(y.body||"")).replace(/\r/g,"");
+  return src.split(/\n{2,}/).map(function(b){
+    var t=b.trim(),m=t.match(/^\[[^\]]+\]\(((?:https:\/\/|\/)[^)\s]+)\)$/);
+    if(m){var u=m[1];if(u.charAt(0)==="/")u="https://teko-works.jp"+u;return"URL："+u}
+    return b.replace(/\[([^\]]+)\]\(((?:https:\/\/|\/)[^)\s]+)\)/g,function(x,a,u){if(u.charAt(0)==="/")u="https://teko-works.jp"+u;return a+"（"+u+"）"});
+  }).join("\n\n");
+}
+function sbPrompt(y){
+  var body=sbBody(y),h=(body.match(/^## /gm)||[]).length,c=(body.match(/^URL：/gm)||[]).length;
+  var last=body.split(/\n{2,}/).pop()||"",lastLine=/^出典：/.test(last)?"最後の段落が「出典：」で始まっていること":"最後の段落が「"+last.slice(0,12)+"」で始まっていること";
+  return["note の記事の下書きを、次のとおり入力してください。公開はしないでください。",
+  "1. https://note.com/notes を開き、右上のアカウントが「てこ」であることを確かめる。違えば何もしないで知らせる。",
+  "2. 下書きの一覧に、題が同じ下書きがあれば、それを開き、本文を全部消す。なければ、https://note.com/notes/new で新しく始める。",
+  "3. 題の欄に、次の題を入れる。",y.title,
+  "4. 本文の欄に、下の本文を、上から順に入れる。",
+  "・「## 」で始まる行は「大見出し」にする（「## 」の文字は入れない）。",
+  "・「- 」で始まる行は箇条書きにする（「- 」の文字は入れない）。",
+  "・空行のところで段落を分ける。",
+  "・「URL：」で始まる行は、その URL だけを1行に打って改行し、カードにする（「URL：」の文字は入れない）。カードになるまで数秒待ってから次へ進む。",
+  "5. 長いので、見出しを1つ入れ終えるごとに「下書き保存」を押す。",
+  "6. 最後に「下書き保存」を押し、保存されたこと、見出しの数（"+h+"）、カードの数（"+c+"）、"+lastLine+"を知らせる。足りない所があれば、どこまで入ったかを知らせる。「公開に進む」は押さない。",
+  "---本文---",body,"---ここまで---"].join("\n");
+}
+function sbTags(y){return(y.hashtags||[]).map(function(t){return"#"+t}).join(" ")}
+function sbCopy(y,kind,out){
+  var txt=kind==="tags"?sbTags(y):sbPrompt(y);
+  if(!txt){if(out)out.textContent="ハッシュタグがまだありません。";else window.alert("ハッシュタグがまだありません。");return}
+  var done=kind==="tags"?"ハッシュタグを写しました。note の公開の画面で貼りつけてください。":"サイドバーへの頼み方を写しました。note を開き、Chrome の右のサイドバーの Claude に貼りつけてください。";
+  (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject(new Error("この端末では写せません"))).then(function(){if(kind!=="tags")y._copied=true;if(out)out.textContent=done;else window.alert(done)},function(x){window.prompt("自動で写せませんでした。下の文を全部選んで写してください。",txt)});
+}
 var tnY=null;
 function openToNote(y){tnY=y;$("toNoteName").textContent="「"+y.title+"」";$("tnErr").textContent="";$("toNoteDlg").showModal()}
 $("tnClose").onclick=function(){$("toNoteDlg").close();if(tnY&&tnY.status!=="note下書き"&&tnY._copied)markNote(tnY)};
+$("tnSide").onclick=function(){sbCopy(tnY,"prompt",$("tnErr"))};
+$("tnTags").onclick=function(){sbCopy(tnY,"tags",$("tnErr"))};
 $("tnOpen").onclick=function(){window.open("https://note.com/notes/new","_blank","noopener")};
 $("tnTitle").onclick=function(){copyRich(esc(tnY.title),tnY.title).then(function(){$("tnErr").textContent="題を写しました。"},function(x){$("tnErr").textContent="写せませんでした："+x.message})};
 $("tnBody").onclick=function(){var body=tnY.body||"";copyRich(md2html(body),md2text(body)).then(function(){tnY._copied=true;$("tnErr").textContent="本文を写しました。note の本文の欄に貼りつけてください。"},function(x){$("tnErr").textContent="写せませんでした："+x.message})};
