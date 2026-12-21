@@ -783,9 +783,10 @@ function render(){
   if(A.length||YD.length||TD.length||TS.length||RQ.length||CT.length){
     al.className="alerts";al.hidden=false;
     al.innerHTML='<h2>対応が要ること（'+(A.length+YD.length+TD.length+TS.length+RQ.length+CT.length)+'件）</h2><ul>'+CT.map(function(c){return'<li><span class="tag '+(c.level==="red"?"alert":"warn")+'">台帳のお客さま</span><b>'+esc(c.name)+'</b>　'+esc(c.msg)+(c.kz!==undefined?'<button data-kzopen="'+c.kz+'">開く</button>':cuUsers().some(function(u){return String(u.code).toLowerCase()===c.code})?'<button data-cuopen="'+esc(c.code)+'">開く</button>':'')+'</li>'}).join("")+RQ.map(function(r){return'<li><span class="tag alert">領収書</span>確かめたいことがあります：<b>'+esc(r.ask||"内容の確認")+'</b><button data-rcopen="'+esc(r.id)+'">開く</button></li>'}).join("")+TD.map(function(t){return'<li><span class="tag alert">予定</span>期日を過ぎています：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+TS.map(function(t){var n=days(today(),t.due);return'<li><span class="tag warn">予定</span>'+(n===0?'今日が期日です':'期日まであと'+n+'日')+'：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+YD.map(function(y){
-      if(y.status==="note下書き")return'<li><span class="tag warn">読みもの</span>下書きができました：<b>'+esc(y.title)+'</b>'+(y.publishBy?'（投稿予定日 '+esc(md(y.publishBy))+'）':'')+'<button class="on" data-yopen="'+esc(y.id)+'">確認・投稿する</button>'+(y.body?'<button data-yside="'+esc(y.id)+'">サイドバー用の頼み方を写す</button>':'')+(y.hashtags&&y.hashtags.length?'<button data-ytags="'+esc(y.id)+'">ハッシュタグを写す</button>':'')+'<button data-yposted="'+esc(y.id)+'">投稿した</button></li>';
       if(y.status==="要修正")return'<li><span class="tag alert">読みもの</span>確認の結果、直したほうがよい点があります：<b>'+esc(y.title)+'</b><button data-yedit="'+esc(y.id)+'">開く</button></li>';
-      return'<li><span class="tag warn">読みもの</span>'+(y.status==="確認済"?"確認が済みました":"原稿ができました")+'：<b>'+esc(y.title)+'</b>'+(y.publishBy?'（投稿予定日 '+esc(md(y.publishBy))+'）':'')+'<button class="on" data-yside="'+esc(y.id)+'">サイドバー用の頼み方を写す</button>'+(y.hashtags&&y.hashtags.length?'<button data-ytags="'+esc(y.id)+'">ハッシュタグを写す</button>':'')+'<button data-ytonote="'+esc(y.id)+'">ほかの写し方</button><button data-yposted="'+esc(y.id)+'">投稿した</button></li>'}).join("")+A.map(function(x){
+      var dr=y.status==="note下書き",stage=dr?(y.body?"note に下書き済み":"note に下書き済み（本文は note の中）"):(y.status==="確認済"?"原稿の確認済み・note はまだ":"原稿あり・note はまだ");
+      return'<li><span class="tag warn">note の投稿</span>'+(y.publishBy?esc(md(y.publishBy))+'（'+"日月火水木金土".charAt(new Date(y.publishBy+"T00:00").getDay())+'）：':'')+'<b>'+esc(y.title)+'</b><span class="note">いま：'+stage+'</span><button class="on" data-yside="'+esc(y.id)+'">サイドバー用の頼み方を写す</button><button data-ytags="'+esc(y.id)+'">ハッシュタグを写す</button>'+(dr?'<button data-yopen="'+esc(y.id)+'">note の下書きを開く</button>':'')+'<button data-yposted="'+esc(y.id)+'">投稿した</button></li>'
+}).join("")+A.map(function(x){
       var msg=x.n.level==="red"?x.n.what+"の期日を過ぎています":x.n.what+"の期日が近づいています";
       return'<li><span class="tag '+(x.n.level==="red"?"alert":"warn")+'">'+(x.n.level==="red"?"遅れ":"もうすぐ")+'</span><b>'+esc(x.d.no)+'</b>'+esc(x.d.client)+'　'+esc(msg)+'（'+esc(x.n.label)+'）<button data-id="'+esc(x.d.id)+'">開く</button></li>'}).join("")+'</ul>';
     Array.prototype.forEach.call(al.querySelectorAll("button[data-rcopen]"),function(b){b.onclick=function(){openRc(b.getAttribute("data-rcopen"))}});
@@ -1057,9 +1058,17 @@ function sbPrompt(y){
   "6. 最後に「下書き保存」を押し、保存されたこと、見出しの数（"+h+"）、カードの数（"+c+"）、"+lastLine+"を知らせる。足りない所があれば、どこまで入ったかを知らせる。「公開に進む」は押さない。",
   "---本文---",body,"---ここまで---"].join("\n");
 }
+function sbCheck(y){
+  return["note の下書きを確かめてください。公開はしないでください。直さないでください。",
+  "1. "+(y.noteDraftUrl||"https://note.com/notes")+" を開き、右上のアカウントが「てこ」であることを確かめる。違えば何もしないで知らせる。"+(y.noteDraftUrl?"":"下書きの一覧から、次の題の下書きを開く。"),
+  "2. 題が次のとおりかを確かめる。",y.title,
+  "3. 本文に料金・日数・約束ごとが書かれていれば、https://teko-works.jp/ryokin/ と https://teko-works.jp/terms/ の記述と合っているかを比べ、違う所があれば、本文の文とサイトの文を並べて知らせる。",
+  "4. 見出しの数、カードの数、カードやリンクがどれも開けるか、最後の段落の書き出しを知らせる。",
+  "5. 「公開に進む」は押さない。"].join("\n");
+}
 function sbTags(y){return(y.hashtags||[]).map(function(t){return"#"+t}).join(" ")}
 function sbCopy(y,kind,out){
-  var txt=kind==="tags"?sbTags(y):sbPrompt(y);
+  var txt=kind==="tags"?sbTags(y):(y.body?sbPrompt(y):sbCheck(y));
   if(!txt){if(out)out.textContent="ハッシュタグがまだありません。";else window.alert("ハッシュタグがまだありません。");return}
   var done=kind==="tags"?"ハッシュタグを写しました。note の公開の画面で貼りつけてください。":"サイドバーへの頼み方を写しました。note を開き、Chrome の右のサイドバーの Claude に貼りつけてください。";
   (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject(new Error("この端末では写せません"))).then(function(){if(kind!=="tags")y._copied=true;if(out)out.textContent=done;else window.alert(done)},function(x){window.prompt("自動で写せませんでした。下の文を全部選んで写してください。",txt)});
