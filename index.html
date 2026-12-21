@@ -516,6 +516,16 @@ function ghPut(repo,path,text,sha,msg){
     throw new Error("保存できませんでした"+gm)})});
 }
 var NEWS=null,NEWS_SHA=null;
+// お客さま向け台帳のいまの版と、最後に公開し直した時刻（サイトから読む。読めなければ CU_LATEST）
+var APP={ver:null,at:null};
+function loadAppVer(){
+  var path="daicho/app/index.html";
+  return Promise.all([
+    ghGet(SITE,path).then(function(f){var m=String(f.text||"").match(/APP_VER="(てこ台帳 [0-9.]+)/);if(m)APP.ver=m[1]}).catch(function(){}),
+    fetch("https://api.github.com/repos/"+OWNER+"/"+SITE+"/commits?path="+path+"&per_page=1&t="+Date.now(),{headers:{"Authorization":"Bearer "+getKey(),"Accept":"application/vnd.github+json"},cache:"no-store"})
+      .then(function(r){return r.ok?r.json():null}).then(function(c){var d=c&&c[0]&&c[0].commit&&c[0].commit.committer&&c[0].commit.committer.date;if(d)APP.at=ymdhm(new Date(new Date(d).getTime()+30*60000))}).catch(function(){})
+  ]);
+}
 function loadNews(){return ghGet(SITE,"assets/news.json").then(function(f){NEWS=JSON.parse(f.text);NEWS_SHA=f.sha}).catch(function(){NEWS=null})}
 function load(key){
   var names=["journal","deals","accounts","rules","state","yomimono"];
@@ -532,7 +542,7 @@ function start(){
   var key=getKey();
   if(!key){show("setup");return}
   show("loading");
-  window.__tekoLoad(key).then(function(d){D=d;D.yomimono=D.yomimono||[];return loadNews()}).then(function(){init();show("app");$("rcFab").hidden=false;if(/[?&]r=1/.test(location.search)&&!$("rcDlg").open)openRcSend()}).catch(function(e){
+  window.__tekoLoad(key).then(function(d){D=d;D.yomimono=D.yomimono||[];return Promise.all([loadNews(),loadAppVer()])}).then(function(){init();show("app");$("rcFab").hidden=false;if(/[?&]r=1/.test(location.search)&&!$("rcDlg").open)openRcSend()}).catch(function(e){
     if(e.key){dropKey();show("setup");$("keyErr").textContent="鍵が使えませんでした。もう一度入れてください。"}
     else{show("setup");$("keyErr").textContent="読み込めませんでした（"+e.message+"）。通信を確かめて、もう一度お試しください。"}
   });
@@ -562,7 +572,7 @@ function kindOf(name){var a=(D.accounts||[]).filter(function(x){return x.name===
 // ── 台帳のお客さま（お客さま向け てこ台帳 の提供と運用。riyousha.json＝お約束と段取り、riyou.json＝台帳からの利用の知らせ）
 // お客さまの帳簿の中身は、てこには来ない。ここで扱うのは、お約束（期間・料金・オプション）、請求の予定と入金、段取り、利用の知らせ（件数と日付）、台帳に届ける設定だけ。
 var CU_KINDS=["試験利用","契約","休止","終了"];
-var CU_LATEST="てこ台帳 0.9.1"; // いま公開している版（台帳の版を上げたら直す）
+var CU_LATEST="てこ台帳 0.10"; // サイトから版を読めない時の控え（ふだんは loadAppVer が読む）
 function cuUsers(){return(D.riyousha&&D.riyousha.users)||[]}
 function cuLogs(code){return((D.riyou&&D.riyou.log)||[]).filter(function(x){return String(x.code||"").toLowerCase()===code}).sort(function(a,b){return a.at<b.at?-1:1})}
 function cuDays(a,b){return Math.round((new Date(b+"T00:00:00")-new Date(String(a).slice(0,10)+"T00:00:00"))/864e5)}
@@ -584,7 +594,9 @@ function cuTodos(){var t=today(),out=[],known={};
     if(last&&last.onb&&!/（済）/.test(last.onb)){var since=L.filter(function(x){return x.onb===last.onb})[0];if(since&&cuDays(since.at,t)>=5)add("amber","導入の手順が "+last.onb+" のまま "+cuDays(since.at,t)+"日止まっています（声をかけるか、手引きを直す）")}
     if(firstSet&&last&&!(+last.entries>0)&&cuDays(firstSet.at,t)>=7)add("amber","設定のあと7日、記録がまだ入っていません");
     var sd=+u.staleDays||14;if(last&&+last.entries>0&&cuDays(last.at,t)>sd)add("amber","最後の利用の知らせから "+cuDays(last.at,t)+"日たっています（止まっていないか）");
-    if(last&&last.ver&&last.ver.indexOf(CU_LATEST)<0)add("amber","古い版（"+last.ver+"）で開かれています。開き直すと新しい版になります");
+    // 版：新しい版を出す前に開いた分は、次に開いた時に自動で新しくなるので知らせない。出したあとも古いままの時だけ、関さんの手が要る
+    var lv=APP.ver||CU_LATEST,short=function(v){return String(v).replace(/^てこ台帳\s*/,"").replace(/（.*$/,"")};
+    if(last&&last.ver&&last.ver.indexOf(lv)<0&&APP.at&&last.at>=APP.at)add("amber","新しい版（"+short(lv)+"）を出したあとも、古い版（"+short(last.ver)+"）で開かれています。台帳を一度閉じて開き直すよう（パソコンは Ctrl+F5）、お伝えください");
     var ar=u.arrange||{};if((+ar.rev||0)>(+ar.publishedRev||0))add("amber","直した設定を、まだ台帳に届けていません");
     else if(ar.publishedRev&&last&&last.kRev!==undefined&&last.kRev!==""&&+last.kRev<+ar.publishedRev&&cuDays(ar.publishedAt,t)>=3)add("amber","届けた設定（版 "+ar.publishedRev+"）が、まだ台帳に入っていません");
   });
