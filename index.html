@@ -36,6 +36,7 @@ section{margin-bottom:28px}
 .tabs{display:flex;gap:6px;margin-bottom:18px;flex-wrap:wrap}
 button,select{font-family:var(--gothic);font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:3px;cursor:pointer}
 button:hover{border-color:var(--brass)}
+a.btn{display:inline-block;font-family:var(--gothic);font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:3px;text-decoration:none;margin-left:4px}a.btn:hover{border-color:var(--brass)}
 button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
 .kpi{background:var(--card);border:1px solid var(--line);border-top:3px solid var(--ink);padding:14px 16px;border-radius:3px}
@@ -457,7 +458,7 @@ button.small{font-size:12px;padding:4px 10px}
     <h2>note に写す</h2>
     <p class="note" id="toNoteName"></p>
     <ol style="font-size:14px;line-height:2;padding-left:1.4em">
-      <li><b>おすすめ：</b><button type="button" class="on" id="tnSide">サイドバーへの頼み方を写す</button> → note を開き、Chrome の右のサイドバーの Claude に貼る（題・本文・見出し・カードまで入れて、下書きで止まります）</li>
+      <li><b>おすすめ：</b><button type="button" class="on" id="tnSide">サイドバーへの頼み方を写す</button> → note を開き、Chrome の右のサイドバーの Claude に貼る（見出し画像を添えて貼ると、題・本文・画像・ハッシュタグ・マガジンまで入れて、公開の設定の画面で止まります。見て「投稿する」を押すだけです）</li>
       <li>公開の画面で <button type="button" id="tnTags">ハッシュタグを写す</button> → ハッシュタグの欄に貼る</li>
     </ol>
     <p class="note">自分で貼る時は、こちら：</p>
@@ -797,7 +798,7 @@ function render(){
     al.innerHTML='<h2>対応が要ること（'+(A.length+YD.length+TD.length+TS.length+RQ.length+CT.length)+'件）</h2><ul>'+CT.map(function(c){return'<li><span class="tag '+(c.level==="red"?"alert":"warn")+'">台帳のお客さま</span><b>'+esc(c.name)+'</b>　'+esc(c.msg)+(c.kz!==undefined?'<button data-kzopen="'+c.kz+'">開く</button>':cuUsers().some(function(u){return String(u.code).toLowerCase()===c.code})?'<button data-cuopen="'+esc(c.code)+'">開く</button>':'')+'</li>'}).join("")+RQ.map(function(r){return'<li><span class="tag alert">領収書</span>確かめたいことがあります：<b>'+esc(r.ask||"内容の確認")+'</b><button data-rcopen="'+esc(r.id)+'">開く</button></li>'}).join("")+TD.map(function(t){return'<li><span class="tag alert">予定</span>期日を過ぎています：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+aySideBtns(t)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+TS.map(function(t){var n=days(today(),t.due);return'<li><span class="tag warn">予定</span>'+(n===0?'今日が期日です':'期日まであと'+n+'日')+'：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+aySideBtns(t)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+YD.map(function(y){
       if(y.status==="要修正")return'<li><span class="tag alert">読みもの</span>確認の結果、直したほうがよい点があります：<b>'+esc(y.title)+'</b><button data-yedit="'+esc(y.id)+'">開く</button></li>';
       var dr=y.status==="note下書き",stage=dr?(y.body?"note に下書き済み":"note に下書き済み（本文は note の中）"):(y.status==="確認済"?"原稿の確認済み・note はまだ":"原稿あり・note はまだ");
-      return'<li><span class="tag warn">note の投稿</span>'+(y.publishBy?esc(md(y.publishBy))+'（'+"日月火水木金土".charAt(new Date(y.publishBy+"T00:00").getDay())+'）：':'')+'<b>'+esc(y.title)+'</b><span class="note">いま：'+stage+'</span><button class="on" data-yside="'+esc(y.id)+'">サイドバー用の頼み方を写す</button><button data-ytags="'+esc(y.id)+'">ハッシュタグを写す</button>'+(dr?'<button data-yopen="'+esc(y.id)+'">note の下書きを開く</button>':'')+'<button data-yposted="'+esc(y.id)+'">投稿した</button></li>'
+      return'<li><span class="tag warn">note の投稿</span>'+(y.publishBy?esc(md(y.publishBy))+'（'+"日月火水木金土".charAt(new Date(y.publishBy+"T00:00").getDay())+'）：':'')+'<b>'+esc(y.title)+'</b><span class="note">いま：'+stage+'</span><button class="on" data-yside="'+esc(y.id)+'">サイドバー用の頼み方を写す</button><button data-ytags="'+esc(y.id)+'">ハッシュタグを写す</button>'+(y.midashi?'<a class="btn" href="midashi/'+esc(y.midashi)+'" download="'+esc(y.midashi)+'">見出し画像を保存</a>':'')+(dr?'<button data-yopen="'+esc(y.id)+'">note の下書きを開く</button>':'')+'<button data-yposted="'+esc(y.id)+'">投稿した</button></li>'
 }).join("")+A.map(function(x){
       var msg=x.n.level==="red"?x.n.what+"の期日を過ぎています":x.n.what+"の期日が近づいています";
       return'<li><span class="tag '+(x.n.level==="red"?"alert":"warn")+'">'+(x.n.level==="red"?"遅れ":"もうすぐ")+'</span><b>'+esc(x.d.no)+'</b>'+esc(x.d.client)+'　'+esc(msg)+'（'+esc(x.n.label)+'）<button data-id="'+esc(x.d.id)+'">開く</button></li>'}).join("")+'</ul>';
@@ -1073,35 +1074,49 @@ function sbBody(y){
     return b.replace(/\[([^\]]+)\]\(((?:https:\/\/|\/)[^)\s]+)\)/g,function(x,a,u){if(u.charAt(0)==="/")u="https://teko-works.jp"+u;return a+"（"+u+"）"});
   }).join("\n\n");
 }
+// note のマガジン（note-unyou.md の「マガジン」。yomimono.json の magazine に名前を入れる）
+var NOTE_MAG={"職場で、伝わる":"https://note.com/teko_works/m/md5ee4c07dfc0","園・学校と、家庭のことば":"https://note.com/teko_works/m/me7a748d1c5de"};
+// 下書きのあと、公開の設定の画面まで進めて止まる（2026-12-30。「投稿する」は関さんが押す）
+function sbPubSteps(y,n){
+  var t=y.hashtags||[],L=[];
+  L.push(n+". 見出し画像：この会話に画像が添付されていれば、見出し画像の欄に入れ、切り抜き画面の「保存」まで進める（途中で止めない）。添付がなければ、この手順は飛ばして知らせる。すでに見出し画像が入っている時は替えない。");n++;
+  L.push(n+". 「下書き保存」を押す。続けて「公開に進む」を押し、公開の設定の画面を開く。");n++;
+  if(t.length){L.push(n+". ハッシュタグの欄に、次の"+t.length+"個を1つずつ入れる（# は付けない）。入れ終えたら、画面のタグを1つずつ読み、下の語と一字ずつ同じかを確かめる。");L.push(t.join("\n"));n++}
+  var mg=y.magazine||"";
+  if(mg){L.push(n+". マガジンの欄で「"+mg+"」（"+(NOTE_MAG[mg]||"")+"）に入れる印を付ける。並び順が変わることがあるので、押す前と押した後に、マガジンの名前を確かめる。マガジンの欄がこの画面になければ、何もせずに知らせる（公開のあとに私が入れる）。");n++}
+  else{L.push(n+". マガジンには入れない。");n++}
+  L.push(n+". ここで止まる。「投稿する」（「更新する」）は押さない。この会話に、次を書いて知らせる：題、見出しの数、カードの数、最後の段落の書き出し、見出し画像が入ったか、ハッシュタグの数と読み合わせの結果、マガジン。足りない所があれば、どこまで進んだかを書く。");n++;
+  L.push(n+". 続けて、別のタブで https://note.com/sitesettings/stats を開き（開けなければ右上のアイコンから「ダッシュボード」）、期間を「全期間」にして、記事ごとに「題｜インプレッション｜ビュー｜コメント｜スキ」を表にして書く（インプレッションが出ない時は「—」）。表の上に、読み取った日時と期間を1行。読めない所は「読めず」と書き、推測で埋めない。このタブでもボタンは何も押さない。");
+  return L;
+}
 function sbPrompt(y){
   var body=sbBody(y),h=(body.match(/^## /gm)||[]).length,c=(body.match(/^URL：/gm)||[]).length;
-  var last=body.split(/\n{2,}/).pop()||"",lastLine=/^出典：/.test(last)?"最後の段落が「出典：」で始まっていること":"最後の段落が「"+last.slice(0,12)+"」で始まっていること";
-  return["note の記事の下書きを、次のとおり入力してください。公開はしないでください。",
-  "1. https://note.com/notes を開き、右上のアカウントが「てこ」であることを確かめる。違えば何もしないで知らせる。",
-  "2. 下書きの一覧に、題が同じ下書きがあれば、それを開き、本文を全部消す。なければ、https://note.com/notes/new で新しく始める。",
+  var last=body.split(/\n{2,}/).pop()||"",lastLine=/^出典：/.test(last)?"「出典：」":"「"+last.slice(0,12)+"」";
+  return["note の記事を、下書きに入れて、公開の設定の画面まで進めてください。最後の「投稿する」は押さないでください（押すのは私です）。",
+  "1. https://note.com/notes を開き、右上のアカウントが「てこ」（teko_works）であることを確かめる。違えば何もしないで知らせる。",
+  "2. 下書きの一覧に、題が同じ下書きがあれば、それを開いて中身を確かめる。本文が最後（"+lastLine+"で始まる段落）まで入っていれば、本文は入れ直さずに6へ進む。途中までなら、本文を全部消してから入れ直す。なければ、https://note.com/notes/new で新しく始める。",
   "3. 題の欄に、次の題を入れる。",y.title,
   "4. 本文の欄に、下の本文を、上から順に入れる。",
   "・「## 」で始まる行は「大見出し」にする（「## 」の文字は入れない）。",
   "・「- 」で始まる行は箇条書きにする（「- 」の文字は入れない）。",
   "・空行のところで段落を分ける。",
   "・「URL：」で始まる行は、その URL だけを1行に打って改行し、カードにする（「URL：」の文字は入れない）。カードになるまで数秒待ってから次へ進む。",
-  "5. 長いので、見出しを1つ入れ終えるごとに「下書き保存」を押す。",
-  "6. 最後に「下書き保存」を押し、保存されたこと、見出しの数（"+h+"）、カードの数（"+c+"）、"+lastLine+"を知らせる。足りない所があれば、どこまで入ったかを知らせる。「公開に進む」は押さない。",
-  "---本文---",body,"---ここまで---"].join("\n");
+  "5. 長いので、見出しを1つ入れ終えるごとに「下書き保存」を押す。入れ終えたら、見出しの数が"+h+"、カードの数が"+c+"、最後の段落が"+lastLine+"で始まっていることを確かめる。"]
+  .concat(sbPubSteps(y,6)).concat(["---本文---",body,"---ここまで---"]).join("\n");
 }
 function sbCheck(y){
-  return["note の下書きを確かめてください。公開はしないでください。直さないでください。",
-  "1. "+(y.noteDraftUrl||"https://note.com/notes")+" を開き、右上のアカウントが「てこ」であることを確かめる。違えば何もしないで知らせる。"+(y.noteDraftUrl?"":"下書きの一覧から、次の題の下書きを開く。"),
-  "2. 題が次のとおりかを確かめる。",y.title,
-  "3. 本文に料金・日数・約束ごとが書かれていれば、https://teko-works.jp/ryokin/ と https://teko-works.jp/terms/ の記述と合っているかを比べ、違う所があれば、本文の文とサイトの文を並べて知らせる。",
-  "4. 見出しの数、カードの数、カードやリンクがどれも開けるか、最後の段落の書き出しを知らせる。",
-  "5. 「公開に進む」は押さない。"].join("\n");
+  return["note の下書きを確かめ、公開の設定の画面まで進めてください。本文は直さないでください。最後の「投稿する」は押さないでください（押すのは私です）。",
+  "1. "+(y.noteDraftUrl||"https://note.com/notes")+" を開き、右上のアカウントが「てこ」（teko_works）であることを確かめる。違えば何もしないで知らせる。"+(y.noteDraftUrl?"":"下書きの一覧から、次の題の下書きを開く。"),
+  "2. 題が次のとおりかを確かめる。違えば直さずに知らせる。",y.title,
+  "3. 本文に料金・日数・約束ごとが書かれていれば、https://teko-works.jp/ryokin/ と https://teko-works.jp/terms/ の記述と合っているかを比べ、違う所があれば、本文の文とサイトの文を並べて知らせる（直さない）。",
+  "4. 見出しの数、カードの数、カードやリンクがどれも開けるか、最後の段落の書き出しを控える。"]
+  .concat(sbPubSteps(y,5)).join("\n");
 }
 function sbTags(y){return(y.hashtags||[]).map(function(t){return"#"+t}).join(" ")}
 function sbCopy(y,kind,out){
   var txt=kind==="tags"?sbTags(y):(y.body?sbPrompt(y):sbCheck(y));
   if(!txt){if(out)out.textContent="ハッシュタグがまだありません。";else window.alert("ハッシュタグがまだありません。");return}
-  var done=kind==="tags"?"ハッシュタグを写しました。note の公開の画面で貼りつけてください。":"サイドバーへの頼み方を写しました。note を開き、Chrome の右のサイドバーの Claude に貼りつけてください。";
+  var done=kind==="tags"?"ハッシュタグを写しました。note の公開の画面で貼りつけてください。":"サイドバーへの頼み方を写しました。note を開き、Chrome の右のサイドバーの Claude に、見出し画像を添えて貼りつけてください。公開の設定の画面で止まるので、見て「投稿する」を押してください。最後に書かれる数字の表は、プロジェクトのチャットに貼ってください。";
   (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject(new Error("この端末では写せません"))).then(function(){if(kind!=="tags")y._copied=true;if(out)out.textContent=done;else window.alert(done)},function(x){window.prompt("自動で写せませんでした。下の文を全部選んで写してください。",txt)});
 }
 var tnY=null;
