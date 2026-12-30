@@ -794,7 +794,7 @@ function render(){
   var al=$("alerts");
   if(A.length||YD.length||TD.length||TS.length||RQ.length||CT.length){
     al.className="alerts";al.hidden=false;
-    al.innerHTML='<h2>対応が要ること（'+(A.length+YD.length+TD.length+TS.length+RQ.length+CT.length)+'件）</h2><ul>'+CT.map(function(c){return'<li><span class="tag '+(c.level==="red"?"alert":"warn")+'">台帳のお客さま</span><b>'+esc(c.name)+'</b>　'+esc(c.msg)+(c.kz!==undefined?'<button data-kzopen="'+c.kz+'">開く</button>':cuUsers().some(function(u){return String(u.code).toLowerCase()===c.code})?'<button data-cuopen="'+esc(c.code)+'">開く</button>':'')+'</li>'}).join("")+RQ.map(function(r){return'<li><span class="tag alert">領収書</span>確かめたいことがあります：<b>'+esc(r.ask||"内容の確認")+'</b><button data-rcopen="'+esc(r.id)+'">開く</button></li>'}).join("")+TD.map(function(t){return'<li><span class="tag alert">予定</span>期日を過ぎています：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+TS.map(function(t){var n=days(today(),t.due);return'<li><span class="tag warn">予定</span>'+(n===0?'今日が期日です':'期日まであと'+n+'日')+'：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+YD.map(function(y){
+    al.innerHTML='<h2>対応が要ること（'+(A.length+YD.length+TD.length+TS.length+RQ.length+CT.length)+'件）</h2><ul>'+CT.map(function(c){return'<li><span class="tag '+(c.level==="red"?"alert":"warn")+'">台帳のお客さま</span><b>'+esc(c.name)+'</b>　'+esc(c.msg)+(c.kz!==undefined?'<button data-kzopen="'+c.kz+'">開く</button>':cuUsers().some(function(u){return String(u.code).toLowerCase()===c.code})?'<button data-cuopen="'+esc(c.code)+'">開く</button>':'')+'</li>'}).join("")+RQ.map(function(r){return'<li><span class="tag alert">領収書</span>確かめたいことがあります：<b>'+esc(r.ask||"内容の確認")+'</b><button data-rcopen="'+esc(r.id)+'">開く</button></li>'}).join("")+TD.map(function(t){return'<li><span class="tag alert">予定</span>期日を過ぎています：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+aySideBtns(t)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+TS.map(function(t){var n=days(today(),t.due);return'<li><span class="tag warn">予定</span>'+(n===0?'今日が期日です':'期日まであと'+n+'日')+'：<b>'+esc(t.title)+'</b>（'+esc(md(t.due))+'）'+chatLink(t.chat)+aySideBtns(t)+'<button data-ayjump="1">予定を見る</button></li>'}).join("")+YD.map(function(y){
       if(y.status==="要修正")return'<li><span class="tag alert">読みもの</span>確認の結果、直したほうがよい点があります：<b>'+esc(y.title)+'</b><button data-yedit="'+esc(y.id)+'">開く</button></li>';
       var dr=y.status==="note下書き",stage=dr?(y.body?"note に下書き済み":"note に下書き済み（本文は note の中）"):(y.status==="確認済"?"原稿の確認済み・note はまだ":"原稿あり・note はまだ");
       return'<li><span class="tag warn">note の投稿</span>'+(y.publishBy?esc(md(y.publishBy))+'（'+"日月火水木金土".charAt(new Date(y.publishBy+"T00:00").getDay())+'）：':'')+'<b>'+esc(y.title)+'</b><span class="note">いま：'+stage+'</span><button class="on" data-yside="'+esc(y.id)+'">サイドバー用の頼み方を写す</button><button data-ytags="'+esc(y.id)+'">ハッシュタグを写す</button>'+(dr?'<button data-yopen="'+esc(y.id)+'">note の下書きを開く</button>':'')+'<button data-yposted="'+esc(y.id)+'">投稿した</button></li>'
@@ -805,6 +805,7 @@ function render(){
     Array.prototype.forEach.call(al.querySelectorAll("button[data-cuopen]"),function(b){b.onclick=function(){openCu(b.getAttribute("data-cuopen"))}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-kzopen]"),function(b){b.onclick=function(){openKz(+b.getAttribute("data-kzopen"))}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-ayjump]"),function(b){b.onclick=function(){setView("plan")}});
+    ayBindSide(al);
     Array.prototype.forEach.call(al.querySelectorAll("button[data-id]"),function(b){b.onclick=function(){openDeal(b.getAttribute("data-id"))}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-yopen]"),function(b){b.onclick=function(){var y=D.yomimono.filter(function(x){return x.id===b.getAttribute("data-yopen")})[0];window.open(yomiOpen(y),"_blank","noopener")}});
     Array.prototype.forEach.call(al.querySelectorAll("button[data-yside]"),function(b){b.onclick=function(){sbCopy(D.yomimono.filter(function(x){return x.id===b.getAttribute("data-yside")})[0],"prompt")}});
@@ -891,13 +892,31 @@ function renderAyumi(){
   var names={near:"直近60日",later:"その先",done:"済ませたもの"};
   $("ayTabs").innerHTML=["near","later","done"].map(function(k){return'<button data-tab="'+k+'" class="'+(ayTab===k?"on":"")+'">'+names[k]+'（'+groups[k].length+'）</button>'}).join("");
   var L=groups[ayTab].slice().sort(function(a,b){return(a.due||"9999")<(b.due||"9999")?-1:1});
-  $("ayTasks").innerHTML=L.length?L.map(function(x){var late=!x.done&&x.due&&x.due<t;return'<li class="'+(x.done?"done":"")+(late?" late":"")+'"><input type="checkbox" data-task="'+esc(x.id)+'"'+(x.done?" checked":"")+' title="済ませたら印"><input type="date" value="'+esc(x.due||"")+'" data-due="'+esc(x.id)+'" title="期日を変える"><span class="x">'+esc(x.title)+chatLink(x.chat)+(x.memo?'<span class="sub">'+esc(x.memo)+'</span>':'')+'</span><button type="button" class="del" data-del="'+esc(x.id)+'" title="消す">×</button></li>'}).join(""):'<li class="note">ありません</li>';
+  $("ayTasks").innerHTML=L.length?L.map(function(x){var late=!x.done&&x.due&&x.due<t;return'<li class="'+(x.done?"done":"")+(late?" late":"")+'"><input type="checkbox" data-task="'+esc(x.id)+'"'+(x.done?" checked":"")+' title="済ませたら印"><input type="date" value="'+esc(x.due||"")+'" data-due="'+esc(x.id)+'" title="期日を変える"><span class="x">'+esc(x.title)+chatLink(x.chat)+(x.memo?'<span class="sub">'+esc(x.memo)+'</span>':'')+(x.done?'':aySideBtns(x))+'</span><button type="button" class="del" data-del="'+esc(x.id)+'" title="消す">×</button></li>'}).join(""):'<li class="note">ありません</li>';
   var cs=A.chats||{},sel=$("ayChat"),cur=sel.value;sel.innerHTML='<option value="">チャット（なし）</option>'+Object.keys(cs).map(function(k){return'<option value="'+esc(k)+'">'+esc(cs[k].name)+'</option>'}).join("");sel.value=cur;
   Array.prototype.forEach.call($("ayTabs").querySelectorAll("button"),function(b){b.onclick=function(){ayTab=b.getAttribute("data-tab");renderAyumi()}});
+  ayBindSide($("ayTasks"));
   Array.prototype.forEach.call(document.querySelectorAll("#aySec [data-task]"),function(c){c.onchange=function(){ayEdit(function(A){A.tasks.forEach(function(x){if(x.id===c.getAttribute("data-task")){x.done=c.checked;if(c.checked)x.doneAt=today();else delete x.doneAt}})},"予定："+(c.checked?"済ませた":"戻した"))}});
   Array.prototype.forEach.call(document.querySelectorAll("#aySec [data-mile]"),function(c){c.onchange=function(){ayEdit(function(A){A.miles.forEach(function(x){if(x.id===c.getAttribute("data-mile"))x.done=c.checked})},"節目："+(c.checked?"済んだ":"戻した"))}});
   Array.prototype.forEach.call(document.querySelectorAll("#aySec [data-due]"),function(c){c.onchange=function(){ayEdit(function(A){A.tasks.forEach(function(x){if(x.id===c.getAttribute("data-due"))x.due=c.value})},"予定：期日を変えた")}});
   Array.prototype.forEach.call(document.querySelectorAll("#aySec [data-del]"),function(b){b.onclick=function(){var x=A.tasks.filter(function(z){return z.id===b.getAttribute("data-del")})[0];if(!window.confirm("「"+x.title+"」を消しますか。"))return;ayEdit(function(A){A.tasks=A.tasks.filter(function(z){return z.id!==x.id})},"予定を消した："+x.title)}});
+}
+// サイドバーへの頼み方（予定に side があるもの。Chrome の拡張機能の Claude に貼る。knowledge/claude/sidebar-irai.md）
+function aySideBtns(x){
+  if(!x||!x.side)return"";
+  return'<button type="button" class="on" data-ayside="'+esc(x.id)+'">サイドバーへの頼み方を写す</button>'+(x.sideUrl?'<button type="button" data-ayopen="'+esc(x.id)+'">開く</button>':'');
+}
+function ayFind(id){return((D.ayumi&&D.ayumi.tasks)||[]).filter(function(z){return z.id===id})[0]}
+function ayBindSide(root){
+  Array.prototype.forEach.call(root.querySelectorAll("button[data-ayside]"),function(b){b.onclick=function(){
+    var x=ayFind(b.getAttribute("data-ayside"));if(!x)return;
+    var done="サイドバーへの頼み方を写しました。"+(x.sideUrl?"「開く」で頁を開き、":"")+"Chrome の右のサイドバーの Claude に貼りつけてください。送信・公開・保存のボタンは、ご自身で押してください。";
+    (navigator.clipboard?navigator.clipboard.writeText(x.side):Promise.reject(new Error("no")))
+      .then(function(){window.alert(done)},function(){window.prompt("自動で写せませんでした。下の文を全部選んで写してください。",x.side)});
+  }});
+  Array.prototype.forEach.call(root.querySelectorAll("button[data-ayopen]"),function(b){b.onclick=function(){
+    var x=ayFind(b.getAttribute("data-ayopen"));if(x&&x.sideUrl)window.open(x.sideUrl,"_blank","noopener");
+  }});
 }
 function ayEdit(fn,msg){
   var A=JSON.parse(JSON.stringify(D.ayumi));fn(A);$("ayErr").textContent="";
